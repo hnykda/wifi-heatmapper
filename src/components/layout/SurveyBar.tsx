@@ -4,8 +4,11 @@ import { Check, ChevronDown, Settings2, TriangleAlert } from "lucide-react";
 import { useSettings } from "@/components/GlobalSettings";
 import FloorplanPicker from "@/components/MediaDropdown";
 import { hasSpeedData, parseServerAddress } from "@/lib/measurement-mode";
-import { cn } from "@/lib/utils";
+import { apHues, apKeyFor, apNameFor } from "@/lib/apName";
+import { SurveyPoint } from "@/lib/types";
+import { cn, formatMacAddress } from "@/lib/utils";
 import type { TabId } from "./AppShell";
+import { ApChip } from "../ApChip";
 
 /** The time today, else the date and time (the year only if not this year). */
 function measuredAt(ts: number): string {
@@ -38,7 +41,21 @@ export function SurveyBar({
     useSettings();
   const points = settings.surveyPoints;
   const enabled = points.filter((p) => p.isEnabled).length;
-  const last = points.reduce((m, p) => Math.max(m, p.timestamp), 0);
+  const lastPoint = points.reduce<SurveyPoint | null>(
+    (latest, p) => (!latest || p.timestamp > latest.timestamp ? p : latest),
+    null,
+  );
+  const lastPointFields = lastPoint
+    ? {
+        bssid: lastPoint.wifiData.bssid,
+        timestamp: lastPoint.timestamp,
+        name: apNameFor(lastPoint.wifiData.bssid, settings.apMapping),
+        hue: apHues([lastPoint.wifiData.bssid], settings.apMapping).get(
+          apKeyFor(lastPoint.wifiData.bssid, settings.apMapping),
+        ),
+      }
+    : null;
+
   const speed = settings.measureSpeed;
   const serverSet = !!parseServerAddress(settings.iperfServerAdrs);
   const mode = speed
@@ -183,10 +200,18 @@ export function SurveyBar({
         </span>
       </button>
 
-      {last > 0 && (
+      {lastPointFields && (
         <span className="flex items-baseline gap-2" data-testid="summary-last">
           {label("Last measured")}
-          <span className="tabular text-sm">{measuredAt(last)}</span>
+          <span className="tabular text-sm">
+            {measuredAt(lastPointFields.timestamp)}
+          </span>
+          <span className="tabular text-sm">
+            <ApChip hue={lastPointFields.hue} mono={!lastPointFields.name}>
+              {lastPointFields.name || formatMacAddress(lastPointFields.bssid)}
+            </ApChip>
+            {}
+          </span>
         </span>
       )}
     </section>
