@@ -62,7 +62,7 @@ on Linux. On macOS and Windows run the app directly.
 ```bash
 docker build -t wifi-heatmapper .
 docker run --net=host --privileged \
-  -v ./datas:/app/data \
+  -v ./data:/app/data \
   -v /var/run/dbus:/var/run/dbus \
   wifi-heatmapper
 ```
