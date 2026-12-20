@@ -24,7 +24,7 @@ export function PasswordInput({
         type={visible ? "text" : "password"}
         className="pr-10"
         placeholder={placeholder}
-        autoComplete="off"
+        autoComplete="new-password"
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
