@@ -180,3 +180,48 @@ test("ticking a measured BSSID names its points after the marker", async ({
   await expect(point).toBeVisible();
   await expect(point.getByTestId("ap-chip")).toHaveText("Lobby");
 });
+
+test("a long access point name wraps in the BSSID list", async ({ page }) => {
+  const name = await uploadFloorplan(page);
+  await gotoTab(page, "floorplan");
+  await expect(page.getByTestId("floorplan-canvas")).toBeVisible();
+  await clickAt(page, 0.6, 0.5);
+  await expect(page.getByTestId("measurement-panel")).toHaveAttribute(
+    "data-phase",
+    "done",
+    { timeout: 30_000 },
+  );
+  const survey = await readSurvey(
+    page,
+    name,
+    (s) => s.surveyPoints.length === 1,
+  );
+  const bssid: string = survey.surveyPoints[0].wifiData.bssid;
+  const longName =
+    "Living room mesh access point near the bookshelf and window";
+
+  await gotoTab(page, "settings");
+  await page.getByRole("button", { name: "Add access point" }).click();
+  await page.getByLabel("Access point name").fill(longName);
+  await page.getByLabel("MAC address").fill(bssid);
+  await page.getByLabel("MAC address").blur();
+  await readSurvey(page, name, (s) => s.apMapping?.length === 1);
+
+  await gotoTab(page, "floorplan");
+  await expect(page.getByTestId("floorplan-canvas")).toBeVisible();
+  await page.getByTestId("add-access-point").click();
+  await clickAt(page, 0.3, 0.4);
+  const details = page.getByTestId("access-point-details");
+  await expect(details).toBeVisible();
+  const detailLine = details
+    .getByTestId("access-point-bssids")
+    .locator("li span.min-w-0 > span")
+    .nth(1);
+  await expect(detailLine).toContainText(`now "${longName}"`);
+  const clipped = await detailLine.evaluate(
+    (el) =>
+      el.scrollWidth > el.clientWidth + 1 ||
+      el.scrollHeight > el.clientHeight + 1,
+  );
+  expect(clipped).toBe(false);
+});
