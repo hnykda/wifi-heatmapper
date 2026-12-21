@@ -241,7 +241,7 @@ function BssidList({
                       <span className="block font-mono text-xs">
                         {formatMacAddress(m.bssid)}
                       </span>
-                      <span className="block truncate text-xs text-muted-foreground">
+                      <span className="block break-words text-xs text-muted-foreground">
                         {details.join(" · ")}
                         {elsewhere && ` · now "${m.name}"`}
                       </span>
