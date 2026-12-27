@@ -6,6 +6,7 @@
  *
  *   GET    /api/settings?name=            read (null if there is none)
  *   PATCH  /api/settings?name=            change settings
+ *   GET    /api/surveys/<name>/export     the survey with its floor plan
  *   POST   /api/settings/copy?from=&to=   copy settings from another survey
  *   POST   /api/surveys/<name>/points     add a point
  *   PATCH  /api/surveys/<name>/points/<id> change a point
@@ -22,6 +23,7 @@ import type {
   SurveyDocument,
   SurveyPointPatch,
 } from "./types";
+import type { SurveyExport } from "./schema";
 import type { CopyPart } from "./survey-ops";
 
 export class SurveyApiError extends Error {
@@ -33,7 +35,10 @@ export class SurveyApiError extends Error {
   }
 }
 
-async function call(url: string, init?: RequestInit): Promise<SurveyDocument> {
+async function call<T = SurveyDocument>(
+  url: string,
+  init?: RequestInit,
+): Promise<T> {
   const response = await fetch(url, {
     ...init,
     headers: init?.body ? { "Content-Type": "application/json" } : undefined,
@@ -46,7 +51,7 @@ async function call(url: string, init?: RequestInit): Promise<SurveyDocument> {
         : `${response.status} ${response.statusText}`;
     throw new SurveyApiError(message, response.status);
   }
-  return body as SurveyDocument;
+  return body as T;
 }
 
 const settingsUrl = (name: string) =>
@@ -54,14 +59,25 @@ const settingsUrl = (name: string) =>
 const pointsUrl = (name: string) =>
   `/api/surveys/${encodeURIComponent(name)}/points`;
 
-/** The survey for a floor plan, or null if it has none yet. */
-export async function getSurvey(name: string): Promise<SurveyDocument | null> {
+async function orNull<T>(answer: Promise<T>): Promise<T | null> {
   try {
-    return await call(settingsUrl(name));
+    return await answer;
   } catch (err) {
     if (err instanceof SurveyApiError && err.status === 404) return null;
     throw err;
   }
+}
+
+/** The survey for a floor plan, or null if it has none yet. */
+export function getSurvey(name: string): Promise<SurveyDocument | null> {
+  return orNull(call(settingsUrl(name)));
+}
+
+/** The survey with its floor plan image inside, or null if it has none yet. */
+export function getSurveyExport(name: string): Promise<SurveyExport | null> {
+  return orNull(
+    call<SurveyExport>(`/api/surveys/${encodeURIComponent(name)}/export`),
+  );
 }
 
 /** Change settings; an empty patch creates the survey if it is missing. */
