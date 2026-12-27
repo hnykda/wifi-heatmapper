@@ -144,8 +144,11 @@ describe("reading survey files (lenient)", () => {
     const old = (raw.surveyPoints as Record<string, unknown>[]).map(
       (p) => p.iperfResults,
     );
-    // measured tests are kept as they were
-    expect(survey.surveyPoints[0].iperfData).toEqual(old[0]);
+    // measured tests are kept (UDP as what arrived, see version 3)
+    expect(survey.surveyPoints[0].iperfData).toMatchObject({
+      tcpDownload: (old[0] as IperfResults).tcpDownload,
+      tcpUpload: (old[0] as IperfResults).tcpUpload,
+    });
     // tests saved as zeros (not run) read as null
     expect(survey.surveyPoints[1].iperfData).toEqual({
       tcpDownload: null,
@@ -209,7 +212,7 @@ describe("reading survey files (lenient)", () => {
     expect(p5.iperfData.tcpDownload?.bitsPerSecond).toBe(500e6);
     expect(p5.iperfData.tcpUpload).toBeNull(); // "lost"
     expect(p5.iperfData.udpDownload).toBeNull(); // bitsPerSecond "fast"
-    expect(p5.iperfData.udpUpload?.packetsReceived).toBe(7000);
+    expect(p5.iperfData.udpUpload?.packetsReceived).toBe(6999); // 1 lost
 
     // each bad setting falls back on its own
     expect(survey.floorplanImageName).toBe("Office.png");
@@ -582,8 +585,10 @@ describe("speed tests that did not run (schema version 2)", () => {
       (p) => p.iperfData,
     );
     const [all, midway, packets] = iperf(parseSurveyFile(raw, "Home.png"));
-    // real values, including 0 lost packets, are untouched
-    expect(all).toEqual(stored[0]);
+    // real values are kept (UDP as what arrived, see version 3)
+    expect(all.tcpDownload).toEqual(stored[0].tcpDownload);
+    expect(all.tcpUpload).toEqual(stored[0].tcpUpload);
+    expect(all.udpDownload).not.toBeNull();
     // iperf3 failed after the download: the download is kept
     expect(midway).toEqual({ ...NONE, tcpDownload: stored[1].tcpDownload });
     // 0 bit/s with other values is not "all zero": kept as measured
@@ -593,7 +598,11 @@ describe("speed tests that did not run (schema version 2)", () => {
   it("leaves a new file alone: null stays null, a real 0 Mbps stays 0", () => {
     const raw = fixture("v0.9-not-measured-null.json");
     const survey = parseSurveyFile(raw, "Home.png");
-    expect(survey.surveyPoints).toEqual(raw.surveyPoints);
+    expect(iperf(survey)).toEqual(
+      (raw.surveyPoints as { iperfData: IperfResults }[]).map(
+        (p) => p.iperfData,
+      ),
+    );
     const deadSpot = survey.surveyPoints[1];
     expect(deadSpot.iperfData.tcpDownload?.bitsPerSecond).toBe(0);
     expect(hasSpeedData(deadSpot)).toBe(true);
@@ -724,5 +733,63 @@ describe("point labels", () => {
     expect(pointName({ id: "Point_3", label: " " })).toBe("Point_3");
     expect(pointName({ id: "Point_3" })).toBe("Point_3");
     expect(cleanPointLabel("  a  b ")).toBe("a  b");
+  });
+});
+
+describe("measured values corrected on load (schema version 3)", () => {
+  const load = (wifi: object, udp: object | null, schemaVersion?: number) =>
+    parseSurveyFile(
+      {
+        surveyPoints: [
+          {
+            x: 1,
+            y: 2,
+            id: "Point_1",
+            wifiData: wifi,
+            iperfData: { udpDownload: udp },
+            nearby: [{ bssid: "a0b1c2d3e4f5", ...wifi }],
+          },
+        ],
+        ...(schemaVersion && {
+          meta: {
+            schemaVersion,
+            appVersion: "1.0.0",
+            platform: "win32",
+            osName: "",
+            savedAt: "",
+          },
+        }),
+      },
+      "Home.png",
+    ).surveyPoints[0];
+
+  it("puts Windows' signal percentage on the app's scale", () => {
+    const point = load({ rssi: -72, signalStrength: 56 }, null, 2);
+    expect(point.wifiData.signalStrength).toBe(47);
+    expect(point.nearby?.[0].signalStrength).toBe(47);
+  });
+
+  it("leaves other readings, and new files, alone", () => {
+    const strength = (wifi: object, version?: number) =>
+      load(wifi, null, version).wifiData.signalStrength;
+    expect(strength({ rssi: -72, signalStrength: 47 })).toBe(47);
+    expect(strength({ rssi: -72, signalStrength: 48 })).toBe(48); // rounding
+    expect(strength({ rssi: 0, signalStrength: 56 })).toBe(56); // no dBm
+    expect(strength({ rssi: -72, signalStrength: 90 })).toBe(90); // unknown
+    expect(strength({ rssi: -72, signalStrength: 56 }, 3)).toBe(56);
+  });
+
+  it("turns UDP packets and speed sent into what arrived", () => {
+    const sent = {
+      bitsPerSecond: 100e6,
+      lostPackets: 250,
+      packetsReceived: 1000,
+    };
+    expect(load({}, sent, 2).iperfData.udpDownload).toMatchObject({
+      bitsPerSecond: 75e6,
+      lostPackets: 250,
+      packetsReceived: 750,
+    });
+    expect(load({}, sent, 3).iperfData.udpDownload).toMatchObject(sent);
   });
 });

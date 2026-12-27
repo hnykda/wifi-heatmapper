@@ -14,7 +14,12 @@
  * @see https://learn.microsoft.com/en-us/windows/win32/nativewifi/native-wifi-api-reference
  */
 import { WifiResults } from "./types";
-import { bySignalStrength, getDefaultWifiResults } from "./utils";
+import {
+  bySignalStrength,
+  getDefaultWifiResults,
+  rssiToPercentage,
+  windowsQualityToRssi,
+} from "./utils";
 
 // Win32 error codes the API returns
 export const ERROR_SUCCESS = 0;
@@ -285,8 +290,8 @@ export function bssEntriesToWifiResults(
     const wifi = getDefaultWifiResults();
     wifi.ssid = entry.ssid;
     wifi.bssid = entry.bssid;
-    wifi.rssi = entry.rssi;
-    wifi.signalStrength = entry.linkQuality;
+    wifi.rssi = signalRssi(entry.rssi, entry.linkQuality);
+    wifi.signalStrength = rssiToPercentage(wifi.rssi);
     wifi.channel = frequencyToChannel(entry.centerFrequencyKHz);
     wifi.band = frequencyToBand(entry.centerFrequencyKHz);
     wifi.phyMode = phyTypeName(entry.phyType);
@@ -295,6 +300,14 @@ export function bssEntriesToWifiResults(
     results.push(wifi);
   }
   return results.sort(bySignalStrength);
+}
+
+/**
+ * The signal in dBm. Windows' quality percentage is on another scale than
+ * the app's, so it only stands in when there is no dBm reading.
+ */
+function signalRssi(rssi: number, quality: number): number {
+  return rssi < 0 ? rssi : windowsQualityToRssi(quality);
 }
 
 /**
@@ -314,8 +327,8 @@ export function connectionToWifiResults(
   const wifi = getDefaultWifiResults();
   wifi.ssid = conn.ssid;
   wifi.bssid = conn.bssid;
-  wifi.signalStrength = conn.signalQuality;
-  wifi.rssi = rssi;
+  wifi.rssi = signalRssi(rssi, conn.signalQuality);
+  wifi.signalStrength = rssiToPercentage(wifi.rssi);
   wifi.txRate = Math.round(conn.txRateKbps / 1000);
   wifi.phyMode = phyTypeName(conn.phyType);
   wifi.security = authAlgorithmName(conn.authAlgorithm);

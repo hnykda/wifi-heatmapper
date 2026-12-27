@@ -525,44 +525,17 @@ export function parseWifiDevice(output: string): string {
  * @param channelString - see the formats above
  * @returns [ band (2.4 or 5 GHz), channel, channelWidth ]
  */
-const parseChannel = (channelString: string): number[] => {
-  let //bandStr,
-    channelStr = "0",
-    channelWidthStr = "0",
-    band = 0,
-    channel = 0,
-    channelWidth = 0;
-
-  // macOS 15 - "2g1/20" or "5g144/40"
-  const channelParts = channelString.split("/");
-
-  // macos 15 has a "/" - parse it
-  if (channelParts.length == 2) {
-    // leading digit is the band
-    // bandStr = channelParts[0].match(/\d+/)?.[0] ?? "0";
-    // channel number follows the "g"
-    channelStr = channelParts[0].substring(2);
-    if (channelParts[1]) {
-      // the channel width follows the "/"
-      channelWidthStr = channelParts[1];
-    } else {
-      channelWidthStr = "0";
-    }
-  }
-  // macos 12 - "11 (20 MHz, Active)" or "144 (40Mhz, DFS)"
-  else {
-    const match = channelString.match(/(\d+).*?(\d+)\s*[Mm][Hh][Zz]/);
-    if (match) {
-      [, channelStr, channelWidthStr] = match;
-    }
-  }
-
-  // 2.4GHz or 5GHz processing
-  // band = parseInt(bandStr); // IGNORE THE PARSED-OUT "bandStr"
-  channel = parseInt(channelStr);
-  channelWidth = parseInt(channelWidthStr);
-  band = channel > 14 ? 5 : 2.4; // patch up the frequency band
-
+export const parseChannel = (channelString: string): number[] => {
+  // "2g1/20", "5g144/40", "6g37/160" or "5g165 (20 MHz, Active)": the digit
+  // before the "g" is the band (6 GHz channel numbers overlap the others)
+  const withBand = channelString.match(/^\s*([256])g(\d+)/);
+  const channel = parseInt(withBand?.[2] ?? channelString) || 0;
+  const width =
+    channelString.match(/\/\s*(\d+)/) ?? channelString.match(/(\d+)\s*MHz/i); // "144 (40Mhz, DFS)"
+  const channelWidth = width ? parseInt(width[1]) : 0;
+  const band = withBand
+    ? { "2": 2.4, "5": 5, "6": 6 }[withBand[1]]!
+    : channelToBand(channel);
   return [band, channel, channelWidth];
 };
 

@@ -78,7 +78,7 @@ per spot. New surveys start with it off; older surveys keep it on.
 | Test | Heat maps you get |
 |---|---|
 | Download and upload speed (TCP) | speed in Mbps; resent data (retransmits) for download |
-| Fixed-rate download and upload (UDP) | speed in Mbps, jitter (variation in delay, ms), lost packets, packets received |
+| Fixed-rate download and upload (UDP) | speed that arrived in Mbps, jitter (variation in delay, ms), lost packets, packets received |
 
 The download and upload tests send as fast as the connection allows. The
 fixed-rate tests send at a steady rate and show how evenly the data arrives,

@@ -308,5 +308,6 @@ on GitHub and attaches it to a draft release; see `.github/workflows/release.yml
 ## Releasing
 
 1. Bump `version` in `package.json` and finish the `CHANGELOG.md` entry.
-2. `npm run verify && npm run build && CI=1 npm run e2e`.
+2. `npm run verify && npm run build && npm run e2e:build && CI=1 npm run e2e`
+   (with `CI=1` the tests use the build in `.next-e2e`, however old).
 3. Tag `vX.Y.Z` and create a GitHub release with the changelog section.

@@ -20,7 +20,7 @@ test("parsing netsh output where only some labels match keeps defaults for the r
     "utf-8",
   );
   const output = parseNetshInterfaces(netsh_output);
-  expect(output.signalStrength).toBe(42);
+  expect(output.signalStrength).toBe(35); // Windows says 42%: -79 dBm
   expect(output.bssid).toBe("fedcba098702");
   expect(output.ssid).toBe(""); // "X-SSID" did not match
   expect(output.channel).toBe(0); // "X-Channel" did not match
@@ -48,8 +48,8 @@ test("parsing english netsh ... interfaces output", () => {
     name: "Wi-Fi",
     ssid: "SSID-1",
     bssid: "fedcba098702",
-    rssi: -75,
-    signalStrength: 42,
+    rssi: -79,
+    signalStrength: 35, // Windows says 42%
     channel: 44,
     band: 5, // 5GHz since channel is > 14
     channelWidth: 0, // Windows doesn't provide this info
@@ -71,8 +71,8 @@ test("parsing italian netsh output", () => {
     name: "Wi-Fi",
     ssid: "SSID-1",
     bssid: "fedcba098702",
-    rssi: -49,
-    signalStrength: 85,
+    rssi: -57,
+    signalStrength: 72, // Windows says 85%
     channel: 4,
     band: 2.4, // 2.4GHz since channel is <= 14
     channelWidth: 0, // Windows doesn't provide this info
@@ -94,8 +94,8 @@ test("parsing German netsh output", () => {
     name: "WLAN",
     ssid: "SSID-1",
     bssid: "fedcba098702",
-    rssi: -74,
-    signalStrength: 43,
+    rssi: -78,
+    signalStrength: 37, // Windows says 43%
     channel: 116,
     band: 5, // 2.4GHz since channel is <= 14
     channelWidth: 0, // Windows doesn't provide this info
@@ -117,8 +117,8 @@ test("parsing French netsh output", () => {
     name: "Wi-Fi",
     ssid: "SSID-1",
     bssid: "fedcba098702",
-    rssi: -52,
-    signalStrength: 80,
+    rssi: -60,
+    signalStrength: 67, // Windows says 80%
     channel: 11,
     band: 2.4, // 2.4GHz since channel is <= 14
     channelWidth: 0, // Windows doesn't provide this info
@@ -140,8 +140,8 @@ test("parsing Spanish netsh output", () => {
     name: "Wi-Fi",
     ssid: "SSID-1",
     bssid: "fedcba098702",
-    rssi: -51,
-    signalStrength: 81,
+    rssi: -59,
+    signalStrength: 68, // Windows says 81%
     channel: 11,
     band: 2.4, // 2.4GHz since channel is <= 14
     channelWidth: 0, // Windows doesn't provide this info

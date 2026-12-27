@@ -55,7 +55,7 @@ describe("survey-store", () => {
     }));
     expect(saved.testDuration).toBe(4);
     expect(saved.floorplanImageName).toBe("a.png");
-    expect(saved.meta).toMatchObject({ schemaVersion: 2 });
+    expect(saved.meta).toMatchObject({ schemaVersion: 3 });
     expect(onDisk("a.png")).toEqual(JSON.parse(JSON.stringify(saved)));
     expect(await store.read("a.png")).toEqual(saved);
     expect(await store.list()).toEqual(["a.png"]);
@@ -95,7 +95,7 @@ describe("survey-store", () => {
     // twice: the second save must not touch what the first one wrote
     await store.mutate("Home.png", (s) => ({ ...s, testDuration: 2 }));
     const file = onDisk("Home.png");
-    expect(file.meta.schemaVersion).toBe(2);
+    expect(file.meta.schemaVersion).toBe(3);
     const tests = file.surveyPoints.map(
       (p: { iperfData: Record<string, { bitsPerSecond: number } | null> }) =>
         p.iperfData,

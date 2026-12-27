@@ -5,6 +5,7 @@ import { useSettings } from "@/components/GlobalSettings";
 import { ApChip } from "@/components/ApChip";
 import FloorplanPicker from "@/components/MediaDropdown";
 import { hasSpeedData, parseServerAddress } from "@/lib/measurement-mode";
+import { withMarkerNames } from "@/lib/access-points";
 import { apHues, apKeyFor, apNameFor } from "@/lib/apName";
 import { SurveyPoint } from "@/lib/types";
 import { cn, formatMacAddress } from "@/lib/utils";
@@ -46,12 +47,13 @@ export function SurveyBar({
     null,
   );
   const lastBssid = lastPoint?.wifiData.bssid;
-  const lastApName = apNameFor(lastBssid, settings.apMapping);
+  const apMapping = withMarkerNames(settings.apMapping, settings.accessPoints);
+  const lastApName = apNameFor(lastBssid, apMapping);
   // Hues come from the whole survey, so the chip matches the points table.
   const lastApHue = apHues(
     points.map((p) => p.wifiData.bssid),
-    settings.apMapping,
-  ).get(apKeyFor(lastBssid, settings.apMapping));
+    apMapping,
+  ).get(apKeyFor(lastBssid, apMapping));
 
   const speed = settings.measureSpeed;
   const serverSet = !!parseServerAddress(settings.iperfServerAdrs);

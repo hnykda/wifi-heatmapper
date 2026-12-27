@@ -355,3 +355,17 @@ test("iw survey dump is tried without sudo first, like iw link", () => {
     { args, sudo: false },
   ]);
 });
+
+test.each([
+  [5180, 5],
+  [2437, 2.4],
+  [5955, 6], // not 2.4: channel 1 is also a 6 GHz channel
+  [6275, 6], // not 5: channel 65
+])("iw link at %i MHz is on %f GHz", (freq, band) => {
+  const link = iwFixture("linux-iw-connected-link.txt").replace(
+    /freq: .*/,
+    `freq: ${freq}`,
+  );
+  const info = iwFixture("linux-iw-connected-info.txt");
+  expect(parseIwOutput(link, info).band).toBe(band);
+});

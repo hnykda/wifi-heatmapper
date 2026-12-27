@@ -37,8 +37,8 @@ test("Parsing English Win11 'netsh ... networks'", () => {
     channel: 6,
     phyMode: "802.11n",
     security: "Open",
-    rssi: -47,
-    signalStrength: 88,
+    rssi: -56,
+    signalStrength: 73, // Windows says 88%
     band: 2.4,
     txRate: 0, // candidates don't give txRate
     channelWidth: 0,
@@ -68,8 +68,8 @@ test("Parsing English Win11 'netsh ... networks'-Blank SSID", () => {
     channel: 11,
     phyMode: "802.11ax",
     security: "Open",
-    rssi: -51,
-    signalStrength: 81,
+    rssi: -59,
+    signalStrength: 68, // Windows says 81%
     band: 2.4,
     txRate: 0, // candidates don't give txRate
     channelWidth: 0,
@@ -99,8 +99,8 @@ test("Parsing French Win11 'netsh ... networks'", () => {
     channel: 1,
     phyMode: "802.11ax",
     security: "Ouvrir",
-    rssi: -51,
-    signalStrength: 81,
+    rssi: -59,
+    signalStrength: 68, // Windows says 81%
     band: 2.4,
     txRate: 0, // candidates don't give txRate
     channelWidth: 0,
@@ -124,14 +124,14 @@ test("Parsing German Win11 'netsh ... networks'", () => {
 
   expect(results.length).toEqual(9);
 
-  expect(results[0]).toStrictEqual({
+  expect(results.find((r) => r.ssid === "SSID-4")).toStrictEqual({
     ssid: "SSID-4",
     bssid: "fedcba098706",
     channel: 6,
     phyMode: "802.11n",
     security: "Offen",
-    rssi: -47,
-    signalStrength: 88,
+    rssi: -56,
+    signalStrength: 73, // Windows says 88%
     band: 2.4,
     txRate: 0, // candidates don't give txRate
     channelWidth: 0,
@@ -161,8 +161,8 @@ test("Parsing Italian Win11 'netsh ... networks'", () => {
     channel: 6,
     phyMode: "802.11n",
     security: "Aperta",
-    rssi: -45,
-    signalStrength: 92,
+    rssi: -54,
+    signalStrength: 77, // Windows says 92%
     band: 2.4,
     txRate: 0, // candidates don't give txRate
     channelWidth: 0,
@@ -192,8 +192,8 @@ test("Parsing Spanish Win11 'netsh ... networks'", () => {
     channel: 6,
     phyMode: "802.11n",
     security: "Abierta",
-    rssi: -46,
-    signalStrength: 90,
+    rssi: -55,
+    signalStrength: 75, // Windows says 90%
     band: 2.4,
     txRate: 0, // candidates don't give txRate
     channelWidth: 0,

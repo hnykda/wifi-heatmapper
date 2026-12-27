@@ -419,12 +419,13 @@ only, no iperf3 server, or it failed); a test that ran and got nothing
 through is `{ "mbps": 0 }`, a dead spot. `channel`, `bandGHz`,
 `channelWidthMHz` and `txRateMbps` are `null` where the system did not
 report them. UDP
-results have `mbps`, `jitterMs`, `lostPackets` and `packetsReceived`.
+results have `mbps` (what arrived), `jitterMs`, `lostPackets` and
+`packetsReceived` (without the lost ones).
 
 `accessPointLocations` lists the access points the person marked on the
 plan: `name`, `x`, `y`, `note` (or `null`), `icon` (`router`, `wifi` for a
 mesh node or extender, `tower` for an outdoor one) and the `bssids`
-named after it. They are pins, not measurements.
+it broadcasts or that have its name. They are pins, not measurements.
 
 `accessPointsInRange` is how many access points the scan at that point
 heard, or `null` when the point was measured without a scan (see

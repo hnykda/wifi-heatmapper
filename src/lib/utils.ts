@@ -38,6 +38,14 @@ export const percentageToRssi = (percentage: number): number => {
 };
 
 /**
+ * Windows' signal quality (netsh, WLAN API) as dBm. It has its own scale:
+ * 0% is -100 dBm and 100% is -50 dBm (WLAN_ASSOCIATION_ATTRIBUTES), so it
+ * must never be used as the app's percentage.
+ */
+export const windowsQualityToRssi = (quality: number): number =>
+  Math.round(-100 + quality / 2);
+
+/**
  * toMbps - convert a number to a "Mbps" value - two significant digits
  * @param the value (in bits/second) to convert
  * @returns String in format "123.45" (no units)
@@ -197,6 +205,29 @@ export const isValidMacAddress = (macAddress: string): boolean => {
   }
   return /^[0-9a-f]{12}$/.test(cleanedMacAddress);
 };
+/** UDP packets that arrived; null if iperf3 gave no count. */
+function arrivedPackets(
+  totals: { packets?: number; lost_packets?: number } | undefined,
+): number | null {
+  if (typeof totals?.packets !== "number") return null;
+  return Math.max(0, totals.packets - (totals.lost_packets ?? 0));
+}
+
+/**
+ * The UDP rate that arrived, from the rate sent and the packet counts
+ * (`packets` includes the lost ones).
+ */
+export function arrivedBitsPerSecond<T extends number | undefined>(
+  sentBitsPerSecond: T,
+  packets: number | null | undefined,
+  lostPackets: number | null | undefined,
+): T | number {
+  if (typeof sentBitsPerSecond !== "number" || !packets || !lostPackets) {
+    return sentBitsPerSecond;
+  }
+  return sentBitsPerSecond * Math.max(0, 1 - lostPackets / packets);
+}
+
 /**
  * The iperfRunner code receives a JSON object of all the test results.
  * This function extracts the interesting values and returns
@@ -209,7 +240,11 @@ export const isValidMacAddress = (macAddress: string): boolean => {
 export function extractIperfResults(
   result: {
     end: {
-      sum_received?: { bits_per_second: number };
+      sum_received?: {
+        bits_per_second: number;
+        lost_packets?: number;
+        packets?: number; // UDP; lost ones included
+      };
       sum_sent?: { retransmits?: number };
       sum?: {
         bits_per_second?: number;
@@ -240,22 +275,25 @@ export function extractIperfResults(
   /**
    * In newer versions (Mac):
    * - TCP: sum_received contains download/upload bps, sum_sent contains retransmits
-   * - UDP: sum_received contains actual received data (~51 Mbps),
-   *        sum contains reported test bandwidth (~948 Mbps)
+   * - UDP: sum_received contains what arrived (~51 Mbps),
+   *        sum contains what was sent (~948 Mbps)
    *
    * In older versions (Ubuntu):
    * - TCP: sum contains both bps and retransmits
    * - UDP: sum contains all metrics (bps, jitter, packet loss)
    */
 
-  // For UDP tests with newer iPerf (Mac), we want to use sum.bits_per_second
-  // For TCP tests with newer iPerf, we want to use sum_received.bits_per_second
-  // For all tests with older iPerf (Ubuntu), we want to use sum.bits_per_second
+  // What arrived. For UDP, `sum` counts what was sent, lost packets included,
+  // so without sum_received the lost share is taken off.
   const bitsPerSecond = isNewVersion
-    ? isUdp
-      ? end.sum?.bits_per_second
-      : end.sum_received!.bits_per_second
-    : end.sum?.bits_per_second;
+    ? end.sum_received!.bits_per_second
+    : isUdp
+      ? arrivedBitsPerSecond(
+          end.sum?.bits_per_second,
+          end.sum?.packets,
+          end.sum?.lost_packets,
+        )
+      : end.sum?.bits_per_second;
 
   // 0 is a result (nothing got through: a dead spot); missing is not
   if (typeof bitsPerSecond !== "number" || !Number.isFinite(bitsPerSecond)) {
@@ -263,6 +301,9 @@ export function extractIperfResults(
       "No bits per second found in iperf results. This is fatal.",
     );
   }
+
+  // `packets` includes the lost ones
+  const udpTotals = end.sum_received ?? end.sum;
 
   const retransmits = isNewVersion
     ? end.sum_sent?.retransmits || 0
@@ -276,7 +317,7 @@ export function extractIperfResults(
     // These fields will be null for TCP tests (0 lost packets is a value)
     jitterMs: isUdp ? (end.sum?.jitter_ms ?? null) : null,
     lostPackets: isUdp ? (end.sum?.lost_packets ?? null) : null,
-    packetsReceived: isUdp ? (end.sum?.packets ?? null) : null,
+    packetsReceived: isUdp ? arrivedPackets(udpTotals) : null,
     signalStrength: 0,
   };
 }

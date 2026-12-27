@@ -50,6 +50,7 @@ import {
   describeAccessPoints,
   describePoint,
   describeScannedAccessPoints,
+  namesOf,
   selectScan,
   summarizeSurvey,
 } from "./survey";
@@ -286,8 +287,9 @@ export function createMcpServer(client: AppClient, version: string): McpServer {
       guarded(async () => {
         const survey = await loadSurvey(client, args.name);
         const surveyPoints: SurveyPoint[] = survey.surveyPoints ?? [];
+        const apNames = namesOf(survey);
         const points = surveyPoints.map((p) =>
-          describePoint(p, survey.apMapping, {
+          describePoint(p, apNames, {
             includeScans: args.includeScans === true,
           }),
         );
@@ -320,7 +322,7 @@ export function createMcpServer(client: AppClient, version: string): McpServer {
                   scannedPoints: surveyPoints.filter((p) => p.nearby).length,
                   scannedAccessPoints: describeScannedAccessPoints(
                     surveyPoints,
-                    survey.apMapping,
+                    apNames,
                   ),
                 }
               : {}),
@@ -626,7 +628,7 @@ export function createMcpServer(client: AppClient, version: string): McpServer {
         // Scanned signal, by the app's rule: the enabled points that have a
         // scan, each with the strongest of the included access points.
         const selection = scanned
-          ? selectScan(surveyPoints, survey.apMapping, {
+          ? selectScan(surveyPoints, namesOf(survey), {
               scan: args.scan,
               network: args.network,
             })
@@ -682,7 +684,7 @@ export function createMcpServer(client: AppClient, version: string): McpServer {
                   bssids: [...selection.include],
                   accessPoints: describeScannedAccessPoints(
                     surveyPoints,
-                    survey.apMapping,
+                    namesOf(survey),
                   )
                     .filter((ap) => selection.include.has(ap.bssid))
                     .map(({ bssid, apName, bandGHz, channels }) => ({

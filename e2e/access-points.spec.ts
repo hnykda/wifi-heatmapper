@@ -154,24 +154,24 @@ test("ticking a measured BSSID names its points after the marker", async ({
   await expect(box).toHaveCount(1);
   await box.click();
   await expect(box).toHaveAttribute("data-state", "checked");
-  survey = await readSurvey(page, name, (s) => s.apMapping.length === 1);
-  expect(survey.apMapping).toEqual([
-    { apName: "Hall", macAddress: bssid.replace(/[:-]/g, "").toLowerCase() },
+  survey = await readSurvey(page, name, (s) => !!s.accessPoints[0]?.bssids);
+  expect(survey.accessPoints[0].bssids).toEqual([
+    bssid.replace(/[:-]/g, "").toLowerCase(),
   ]);
+  expect(survey.apMapping).toEqual([]);
 
   // another icon
   await details.getByTestId("access-point-icon-wifi").click();
   await readSurvey(page, name, (s) => s.accessPoints[0].icon === "wifi");
 
-  // renaming the marker renames its BSSID too
+  // renaming the marker renames its points too
   await details.getByTestId("access-point-name").fill("Lobby");
   await details.getByTestId("access-point-name").press("Enter");
   survey = await readSurvey(
     page,
     name,
-    (s) => s.apMapping[0]?.apName === "Lobby",
+    (s) => s.accessPoints[0]?.name === "Lobby",
   );
-  expect(survey.accessPoints[0].name).toBe("Lobby");
 
   // the point's details show the name
   await clickAt(page, 0.9, 0.9); // closes the marker's popup
@@ -179,6 +179,10 @@ test("ticking a measured BSSID names its points after the marker", async ({
   const point = page.getByTestId("point-details");
   await expect(point).toBeVisible();
   await expect(point.getByTestId("ap-chip")).toHaveText("Lobby");
+  // and so does the survey bar
+  await expect(
+    page.getByTestId("summary-last").getByTestId("ap-chip"),
+  ).toHaveText("Lobby");
 });
 
 test("a long access point name wraps in the BSSID list", async ({ page }) => {
@@ -217,11 +221,23 @@ test("a long access point name wraps in the BSSID list", async ({ page }) => {
     .getByTestId("access-point-bssids")
     .locator("li span.min-w-0 > span")
     .nth(1);
-  await expect(detailLine).toContainText(`now "${longName}"`);
+  await expect(detailLine).toContainText(`named "${longName}"`);
   const clipped = await detailLine.evaluate(
     (el) =>
       el.scrollWidth > el.clientWidth + 1 ||
       el.scrollHeight > el.clientHeight + 1,
   );
   expect(clipped).toBe(false);
+
+  // ticking it keeps the name from Settings (#171)
+  await details.getByTestId("access-point-bssid").click();
+  const ticked = await readSurvey(
+    page,
+    name,
+    (s) => !!s.accessPoints[0]?.bssids,
+  );
+  expect(ticked.apMapping[0].apName).toBe(longName);
+  await expect(
+    page.getByTestId("summary-last").getByTestId("ap-chip"),
+  ).toHaveText(longName);
 });

@@ -281,7 +281,7 @@ describe("scan results", () => {
     expect(results[0]).toMatchObject({
       ssid: "Home",
       rssi: -48,
-      signalStrength: 87,
+      signalStrength: 87, // of -48 dBm
       channel: 33,
       band: 6, // not 5: channel 33 is a 6 GHz channel here
       phyMode: "802.11ax",
@@ -321,6 +321,20 @@ describe("current connection", () => {
     });
   });
 
+  it("uses the app's percentage scale, not Windows'", () => {
+    // Windows calls -72 dBm 56%, which the app would colour as -66 dBm
+    const weak = { ...conn, signalQuality: 56 };
+    expect(connectionToWifiResults(weak, -72, 36)).toMatchObject({
+      rssi: -72,
+      signalStrength: 47,
+    });
+    // no dBm reading: from Windows' percentage
+    expect(connectionToWifiResults(weak, 0, 36)).toMatchObject({
+      rssi: -72,
+      signalStrength: 47,
+    });
+  });
+
   it("takes channel and band from the BSS frequency when it has one", () => {
     const [bss] = decodeBssList(
       bssList([
@@ -339,7 +353,7 @@ describe("current connection", () => {
       ssid: "Café Wi-Fi",
       bssid: "a0b1c2d3e4f5",
       rssi: -52, // from the rssi opcode, not converted from %
-      signalStrength: 83,
+      signalStrength: 80, // of -52 dBm, not Windows' 83%
       channel: 1,
       band: 6,
       txRate: 1201,
