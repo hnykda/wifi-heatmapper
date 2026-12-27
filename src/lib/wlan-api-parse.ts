@@ -36,6 +36,7 @@ export const DOT11_BSS_TYPE_ANY = 3;
 
 /** WLAN_INTF_OPCODE values passed to WlanQueryInterface */
 export const WLAN_INTF_OPCODE = {
+  radio_state: 4, // WLAN_RADIO_STATE
   current_connection: 7, // WLAN_CONNECTION_ATTRIBUTES
   channel_number: 8, // ULONG
   rssi: 0x10000102, // LONG, dBm
@@ -176,6 +177,27 @@ export function decodeInterfaceList(buf: Buffer): WlanInterface[] {
     });
   }
   return result;
+}
+
+/** DOT11_RADIO_STATE: unknown 0, on 1, off 2 */
+const DOT11_RADIO_STATE_OFF = 2;
+
+/**
+ * WLAN_RADIO_STATE: is the radio off, by software (the Wi-Fi switch,
+ * airplane mode) or hardware, on every PHY?
+ */
+export function isRadioOff(buf: Buffer): boolean {
+  const count = buf.readUInt32LE(0);
+  for (let i = 0; i < count; i++) {
+    const o = 4 + i * 12; // dwPhyIndex, software state, hardware state
+    if (
+      buf.readInt32LE(o + 4) !== DOT11_RADIO_STATE_OFF &&
+      buf.readInt32LE(o + 8) !== DOT11_RADIO_STATE_OFF
+    ) {
+      return false;
+    }
+  }
+  return count > 0;
 }
 
 /** WLAN_BSS_LIST */

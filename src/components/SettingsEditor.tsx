@@ -135,7 +135,7 @@ export default function SettingsEditor() {
       >
         <FormRow
           label="Survey file"
-          hint="Points and settings of this floor plan. Download it to keep a copy or share it."
+          hint="Points and settings of this floor plan. The download has the image in it too, to keep or share; add it again from the floor plan menu."
         >
           {settings.floorplanImageName ? (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">

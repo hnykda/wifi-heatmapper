@@ -20,6 +20,14 @@ describe("heat map reading labels", () => {
       "1.2346 ms",
     );
     expect(pointValueText(12, "tcpDownload", "retransmits", true)).toBe("12");
+    for (const [loss, text] of [
+      [0, "0%"],
+      [0.0314, "0.03%"],
+      [2.345, "2.3%"],
+      [100, "100%"],
+    ] as const) {
+      expect(pointValueText(loss, "udpUpload", "packetLoss", true)).toBe(text);
+    }
   });
 
   it("scales labels with the map and the size setting", () => {

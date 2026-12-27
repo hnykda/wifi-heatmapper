@@ -29,7 +29,7 @@ iperf3 options you type reach iperf3 as plain arguments, never as a command.
 
 | System | Wi-Fi signal | Notes |
 |---|---|---|
-| macOS | CoreWLAN, through the app's small Wi-Fi helper | No password. The helper needs Location access to see the network name. From source without the helper: `wdutil` (needs sudo), `ioreg` and `system_profiler`. |
+| macOS | CoreWLAN, through the app's small Wi-Fi helper | No password. The helper needs Location access to see the network name. From source without the helper: `wdutil` (needs sudo) and `ioreg`. |
 | Windows | Native Wifi API (`wlanapi.dll`) | Part of Windows, works in any display language. `netsh` is the fallback. On Windows 11 24H2 and later, Location services must be on. |
 | Linux | `iw` | `nmcli` is optional: only **Scan all access points** needs it. Uses the first connected managed Wi-Fi interface. |
 | All | `iperf3` | Only for speed tests. See [measuring speed](throughput.md). |
@@ -102,6 +102,35 @@ the band edges show up on the map as soft contour lines.
 Each 3 dB drop halves the received power, so 75% (-55 dBm) is already about
 one thirtieth of the power at 100%. The colour stops are editable under
 **Colours and opacity** on the Heat maps tab.
+
+## What the speed colours mean
+
+Speed maps have one scale for every survey, so a speed keeps its colour
+however fast the best spot is. The limits come from what people do with a
+connection:
+
+| Colour | Speed | Enough for |
+|---|---|---|
+| Red | below 5 Mbps | HD video struggles. [Netflix](https://help.netflix.com/en/node/306) and [YouTube](https://support.google.com/youtube/answer/78358) ask for 5 Mbps for one full HD stream, and a 1080p [Zoom](https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0060748) call needs 3 to 4. |
+| Yellow | 5–25 Mbps | Video calls and full HD. 4K is borderline: Netflix asks for 15 Mbps, YouTube for 20. |
+| Green | 25 Mbps and up | A 4K stream with something to spare. |
+| Darker green | 100, 300, 1000 Mbps | Large downloads: 10 GB takes about 13 minutes at 100 Mbps and under 2 at 1000. |
+
+The steps of the legend are not even (0, 5, 25, 100, 300, 1000 Mbps), so
+slow spots and fast spots can both be told apart. Speeds above 1000 Mbps look
+like 1000. The limits are per device: several people streaming at once
+need the sum.
+
+A [fixed scale](using-the-app.md#heat-maps) or colours you changed yourself
+replace this scale: the colours are then spread evenly over the map's range.
+
+On the jitter, lost packets and retransmits maps low is good, so there 0 is
+green and high values are red. Jitter is green up to about 40 ms and lost
+packets up to about 2%, the most
+[Zoom](https://developers.zoom.us/docs/rtms/latency-targets/) recommends for
+calls; from about 55 ms and 3% they are red. There is no such limit for
+retransmits: that map runs from 0 to its highest value, or to 100 if that is
+lower.
 
 ## How the heat map is drawn
 

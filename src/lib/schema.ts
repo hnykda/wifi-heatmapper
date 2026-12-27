@@ -29,7 +29,7 @@
  */
 import { z } from "zod";
 import { HEATMAP_KEYS, parseHeatmapKey } from "./heatmap-grid";
-import { isValidHeatmapRange } from "./heatmap-scale";
+import { isPercentage, isValidHeatmapRange } from "./heatmap-scale";
 import {
   defaultIperfCommands,
   iperfArgsProblem,
@@ -242,6 +242,15 @@ export const surveyPointSchema = z.preprocess(
     isEnabled: pointFields.isEnabled.catch(true),
     label: pointLabelLenient,
     nearby: lenientArray(nearbyNetworkSchema).optional(),
+    /** the reading kept to compare with (comparison.ts); set by the server */
+    before: z
+      .object({
+        wifiData: pointFields.wifiData,
+        iperfData: pointFields.iperfData,
+        timestamp: pointFields.timestamp,
+      })
+      .optional()
+      .catch(undefined),
   }),
 );
 
@@ -415,7 +424,7 @@ function scaleProblem(
   }
   return (
     "must be { min, max, enabled } with 0 <= min < max" +
-    (property === "signalStrength"
+    (isPercentage(property)
       ? " <= 100 (percent)"
       : ", in display units (Mbps, ms, counts or dB)")
   );
@@ -533,7 +542,6 @@ export const surveyFileSchema = z.object({
   radiusDivider: finite.nullable().catch(null), // null: calculated
   maxOpacity: finite.catch(0.7),
   minOpacity: finite.catch(0.2),
-  blur: finite.catch(0.99),
   // label every measurement with the value its map shows
   showPointValues: z.boolean().catch(false),
   pointValueScale: z.int().min(40).max(160).catch(defaultPointValueScale),
@@ -692,7 +700,8 @@ export const settingsPatchSchema = z
     radiusDivider: finite.positive().nullable(),
     maxOpacity: finite.min(0).max(1),
     minOpacity: finite.min(0).max(1),
-    blur: finite.min(0),
+    /** Not a setting any more: accepted from older clients and ignored. */
+    blur: z.unknown().transform(() => undefined),
     showPointValues: z.boolean(),
     pointValueScale: z.int().min(40).max(160),
     pointValueOpacity: finite.min(0).max(1),
@@ -762,6 +771,27 @@ export const surveyImportSchema = z.looseObject({
   floorplanImageName: z.string().min(1),
 });
 
+/** The version of the exported file (survey + floor plan image). */
+export const EXPORT_VERSION = 1;
+
+/**
+ * POST /api/surveys/import: an exported survey (survey-transfer.ts). The
+ * survey's own fields are read leniently later, like any survey file.
+ * Exports from before 1.1 have no version and no image.
+ */
+export const surveyExportSchema = z.looseObject({
+  floorplanImageName: z.string().min(1),
+  surveyPoints: z.array(z.unknown()),
+  exportVersion: z.int().min(1).optional(),
+  floorplanImage: z
+    .object({ mimeType: z.string(), data: z.string() })
+    .optional(),
+});
+
+/** What GET /api/surveys/[name]/export answers. */
+export type SurveyExport = SurveyDocument &
+  Pick<z.output<typeof surveyExportSchema>, "exportVersion" | "floorplanImage">;
+
 /**
  * POST /api/settings/copy?from=&to=&parts= (the query string, as an object).
  * parts is a comma-separated list of COPY_PARTS names.
@@ -797,6 +827,8 @@ export const startTaskSchema = z.strictObject({
   survey: z.string().trim().min(1),
   x: finite.min(0),
   y: finite.min(0),
+  // measure this point again: the reading replaces the one it has
+  pointId: z.string().min(1).optional(),
   settings: z.object({
     // missing: derived from the server (localhost or empty = signal only)
     measureSpeed: z.boolean().optional(),
@@ -811,6 +843,11 @@ export const startTaskSchema = z.strictObject({
     sudoerPassword: z.string().default(""),
     iperfCommands: iperfCommandsSchema,
   }),
+});
+
+/** POST /api/start-task?action=save-no-signal */
+export const saveNoSignalSchema = z.strictObject({
+  jobId: z.string().min(1),
 });
 
 /* ---------- usage counts (telemetry.ts) ---------- */
@@ -866,7 +903,7 @@ export const mockScenarioSchema = z.strictObject({
   /**
    * ok; needs-sudo: refused without a sudo password (and with one other
    * than `sudoPassword`, if set); wrong-sudo: every password is refused;
-   * not-connected: Wi-Fi is off; error: reading Wi-Fi fails (`wifiError`)
+   * not-connected: Wi-Fi is on but not connected; error: reading Wi-Fi fails (`wifiError`)
    */
   wifi: z
     .enum(["ok", "needs-sudo", "wrong-sudo", "not-connected", "error"])

@@ -1,5 +1,6 @@
-import { Gradient, HeatmapRange } from "@/lib/types";
+import { Gradient } from "@/lib/types";
 import { HeatmapPoint } from "../mainRenderer";
+import { SCALE_STEPS } from "@/lib/heatmap-scale";
 import generateFragmentShader from "../../shaders/heatmapFragmentShader";
 import {
   createShaderProgram,
@@ -31,20 +32,28 @@ export const createHeatmapLayerRenderer = (
     influenceRadius: number;
     minOpacity: number;
     maxOpacity: number;
-    valueRange: HeatmapRange;
+    ticks: number[];
   }) => {
     if (!points.length) return;
 
     const { width, height, influenceRadius, minOpacity, maxOpacity } = options;
-    // Scale to 0..1 here, in double precision, so float32 on the GPU never
-    // sees raw bits/second. Values outside the range are kept unclamped.
-    const { min, max } = options.valueRange;
-    const span = max - min;
-    if (!(span > 0) || !Number.isFinite(span)) {
-      throw new RangeError("Heatmap valueRange must have finite min < max");
+    // Scale to 0 (the first tick) .. 1 (the last) here, in double precision,
+    // so float32 on the GPU never sees raw bits/second. Where low is good the
+    // ticks fall, and this turns them round. Values outside are kept unclamped.
+    const first = options.ticks[0];
+    const span = options.ticks[options.ticks.length - 1] - first;
+    const ticks = options.ticks.map((tick) => (tick - first) / span);
+    if (
+      ticks.length !== SCALE_STEPS + 1 ||
+      !Number.isFinite(span) ||
+      !ticks.every((tick, i) => i === 0 || tick > ticks[i - 1])
+    ) {
+      throw new RangeError(
+        "Heatmap ticks must be finite and only rise or only fall",
+      );
     }
     const flatData = Float32Array.from(
-      points.flatMap(({ x, y, value }) => [x, y, (value - min) / span]),
+      points.flatMap(({ x, y, value }) => [x, y, (value - first) / span]),
     );
 
     gl.useProgram(program);
@@ -59,6 +68,7 @@ export const createHeatmapLayerRenderer = (
     gl.uniform2f(uniforms.u_resolution, width, height);
     gl.uniform1i(uniforms.u_pointCount, points.length);
     gl.uniform3fv(uniforms.u_points, flatData);
+    gl.uniform1fv(uniforms.u_ticks, ticks);
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, colorLUT);

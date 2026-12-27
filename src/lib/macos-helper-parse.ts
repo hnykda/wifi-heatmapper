@@ -62,6 +62,8 @@ export interface HelperLocation {
 export interface HelperInfo extends HelperLocation {
   wifi: WifiResults;
   interfaceName: string;
+  /** false when Wi-Fi is switched off */
+  powerOn: boolean;
   /** false when Wi-Fi is off or not joined to a network */
   associated: boolean;
   noise: number | null;
@@ -157,6 +159,7 @@ export function parseHelperInfo(input: string | object): HelperInfo {
     ...locationOf(doc),
     wifi: helperNetworkToWifiResults(iface, true),
     interfaceName: iface.name ?? "",
+    powerOn: iface.powerOn !== false,
     associated: iface.powerOn !== false && associated,
     noise: validNoise(iface.noise),
   };

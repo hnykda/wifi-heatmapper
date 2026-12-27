@@ -50,6 +50,10 @@ datas/media/*
 # user data (floor plans live next to the surveys since 0.5.0)
 /data/media/
 
+# pdf.js, copied from node_modules (scripts/copy-pdfjs.mjs)
+/public/pdfjs/
+/public/.pdfjs-*/
+
 # e2e
 /.e2e-data/
 /playwright-report/

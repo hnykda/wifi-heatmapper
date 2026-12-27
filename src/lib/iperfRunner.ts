@@ -111,6 +111,8 @@ export interface MeasureResult {
   wifiData: WifiResults | null;
   /** "" when measured, else why there is no reading */
   status: string;
+  /** there is no reading because Wi-Fi is not connected */
+  notConnected?: boolean;
   /** set when the reading has no speed although the survey asks for it */
   warning?: string;
   /** the last progress shown (for the final "done" event) */
@@ -160,7 +162,12 @@ export async function runSurveyTests(
   throwIfAborted(signal);
   if (preResults.reason != "") {
     logger.debug(`preflightSettings returned: ${JSON.stringify(preResults)}`);
-    return { iperfData: null, wifiData: null, status: preResults.reason };
+    return {
+      iperfData: null,
+      wifiData: null,
+      status: preResults.reason,
+      ...(preResults.notConnected ? { notConnected: true } : {}),
+    };
   }
 
   // Speed test or not? The same on every OS: a missing iperf3 or an
@@ -184,6 +191,7 @@ export async function runSurveyTests(
   };
   const send = () => emit(progressEvent(display));
   send(); // immediately send initial values
+  let notConnected = false;
 
   try {
     const server = settings.iperfServerAdrs;
@@ -200,6 +208,7 @@ export async function runSurveyTests(
     const readWifi = async (): Promise<WifiResults> => {
       const resp = await wifiActions.getWifi(settings);
       throwIfAborted(signal);
+      notConnected = resp.notConnected === true;
       if (resp.reason != "" || resp.SSIDs.length === 0) {
         throw new Error(resp.reason || "No Wi-Fi information returned.");
       }
@@ -329,6 +338,7 @@ export async function runSurveyTests(
       iperfData: null,
       wifiData: null,
       status: message,
+      ...(notConnected ? { notConnected } : {}),
       fields: progressEvent(display).fields,
     };
   }

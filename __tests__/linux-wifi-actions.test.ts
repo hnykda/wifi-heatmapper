@@ -189,7 +189,9 @@ describe("LinuxWifiActions.getWifi", () => {
     commands.set("iw dev wlan0 link", disconnectedLink);
     commands.set(linkCommand, disconnectedLink);
 
-    expectFailure(await new LinuxWifiActions().getWifi(settings), /connect/i);
+    const result = await new LinuxWifiActions().getWifi(settings);
+    expectFailure(result, /connect/i);
+    expect(result.notConnected).toBe(true);
     expect(calledCommands()).toStrictEqual([
       "iw dev",
       "iw dev wlan0 link",
@@ -243,6 +245,7 @@ describe("LinuxWifiActions.getWifi", () => {
       const result = await new LinuxWifiActions().getWifi(settings);
       expect(result.SSIDs).toStrictEqual([]);
       expect(result.reason.trim()).not.toBe("");
+      expect(result.notConnected).toBeUndefined();
     },
   );
 
@@ -442,6 +445,7 @@ describe("LinuxWifiActions.preflightSettings without a password", () => {
 
     const result = await new LinuxWifiActions().preflightSettings(settings);
     expectFailure(result, /connect/i);
+    expect(result.notConnected).toBe(true);
     expect(result.reason).not.toMatch(/sudo|password/i);
     expect(calledCommands()).toContain("iw dev wlan0 link");
     expect(calledCommands()).toContain(linkCommand);
@@ -455,6 +459,7 @@ describe("LinuxWifiActions.preflightSettings without a password", () => {
 
     const result = await new LinuxWifiActions().preflightSettings(settings);
     expectFailure(result, /interface|device/i);
+    expect(result.notConnected).toBeUndefined();
     expect(result.reason).not.toMatch(/sudo|password/i);
   });
 

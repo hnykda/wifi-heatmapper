@@ -1,5 +1,10 @@
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  PHASE_DEVELOPMENT_SERVER,
+  PHASE_PRODUCTION_BUILD,
+} from "next/constants.js";
+import { copyPdfjs } from "./scripts/copy-pdfjs.mjs";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -42,8 +47,21 @@ const nextConfig = {
       .map((h) => h.trim().replace(/:\d+$/, ""))
       .filter(Boolean),
   ],
+  experimental: {
+    // src/proxy.ts makes Next cut request bodies off at 10 MB by default. A
+    // floor plan can be 40 MB and an exported survey 64 MB
+    // (src/lib/floorplan-files.ts); a little more, so the API sees a body
+    // that is too large and can say so.
+    proxyClientMaxBodySize: "66mb",
+  },
   // The e2e scripts build into .next-e2e so they can run next to `npm run dev`.
   distDir: process.env.NEXT_DIST_DIR || ".next",
 };
 
-export default nextConfig;
+export default function config(phase) {
+  // pdf.js for PDF floor plans, served from public/pdfjs
+  if (phase === PHASE_DEVELOPMENT_SERVER || phase === PHASE_PRODUCTION_BUILD) {
+    copyPdfjs();
+  }
+  return nextConfig;
+}

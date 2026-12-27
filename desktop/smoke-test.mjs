@@ -5,7 +5,7 @@
  *   node desktop/smoke-test.mjs [server dir]   (default: desktop/server)
  *
  * Mock mode, a temp data dir, a free port on 127.0.0.1. Checks the page and
- * its static assets, /api/status, the seeded floor plans, a survey write,
+ * its static assets, pdf.js, /api/status, the seeded floor plans, a survey write,
  * that nothing was written into the server dir, that the bundled MCP server
  * answers a tool call through the API, and that closing stdin
  * stops the server (how the shell avoids orphaned node processes).
@@ -136,6 +136,22 @@ await check("/ and its static assets", async () => {
   assert(assets.length > 0, "no /_next/static references in the page");
   await get(assets[0][0]);
   await get("/favicon.ico");
+});
+
+await check("pdf.js and its data files (PDF floor plans)", async () => {
+  const files = {
+    "pdf.min.mjs": "javascript", // a module needs a JavaScript type to load
+    "pdf.worker.min.mjs": "javascript",
+    "wasm/openjpeg.wasm": "wasm",
+    "cmaps/UniJIS-UTF16-H.bcmap": "",
+    "standard_fonts/LiberationSans-Regular.ttf": "",
+  };
+  for (const [file, type] of Object.entries(files)) {
+    const res = await get(`/pdfjs/${file}`);
+    const got = res.headers.get("content-type") ?? "";
+    assert(got.includes(type), `${file} is served as ${got}`);
+    assert((await res.arrayBuffer()).byteLength > 0, `${file} is empty`);
+  }
 });
 
 await check("bundled floor plans are seeded into the data dir", async () => {

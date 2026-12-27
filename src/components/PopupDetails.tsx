@@ -1,12 +1,12 @@
 import React from "react";
-import { X, Trash2 } from "lucide-react";
+import { RotateCw, Trash2, X } from "lucide-react";
 import {
   SurveyPoint,
   HeatmapSettings,
   IperfTestProperty,
   SurveyPointActions,
 } from "@/lib/types";
-import { formatMacAddress, snrOf, validNoise } from "@/lib/utils";
+import { formatMacAddress, isNoSignal, snrOf, validNoise } from "@/lib/utils";
 import { withMarkerNames } from "@/lib/access-points";
 import { apHues, apKeyFor, apNameFor } from "@/lib/apName";
 import { ApChip } from "./ApChip";
@@ -23,6 +23,9 @@ interface PopupDetailsProps {
   point: SurveyPoint | null;
   settings: HeatmapSettings;
   surveyPointActions: SurveyPointActions;
+  /** a measurement is running: only one at a time */
+  measuring: boolean;
+  onMeasureAgain: (point: SurveyPoint) => void;
   onClose: () => void;
 }
 
@@ -34,6 +37,8 @@ const PopupDetails: React.FC<PopupDetailsProps> = ({
   point,
   settings,
   surveyPointActions,
+  measuring,
+  onMeasureAgain,
   onClose,
 }) => {
   if (!point) return null;
@@ -54,7 +59,12 @@ const PopupDetails: React.FC<PopupDetailsProps> = ({
   const hasIperf = hasSpeedData(point);
 
   const rows: [string, React.ReactNode][] = [
-    ["Signal", `${wifi.signalStrength}% (${wifi.rssi} dBm)`],
+    [
+      "Signal",
+      isNoSignal(wifi)
+        ? "No signal"
+        : `${wifi.signalStrength}% (${wifi.rssi} dBm)`,
+    ],
     ["Noise", noise === null ? "—" : `${noise} dBm`],
     ["Signal-to-noise", snr === null ? "—" : `${snr} dB`],
     ["Network", wifi.ssid || "not available"],
@@ -159,8 +169,8 @@ const PopupDetails: React.FC<PopupDetailsProps> = ({
           </ul>
         </details>
       )}
-      <div className="flex items-center justify-between border-t bg-muted/40 px-3 py-2">
-        <label className="flex items-center gap-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-y-2 border-t bg-muted/40 px-3 py-2">
+        <label className="flex w-full items-center gap-2 text-xs">
           <Switch
             checked={point.isEnabled}
             onCheckedChange={(v) =>
@@ -170,6 +180,17 @@ const PopupDetails: React.FC<PopupDetailsProps> = ({
           />
           {point.isEnabled ? "Used in heat maps" : "Ignored"}
         </label>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={measuring}
+          onClick={() => onMeasureAgain(point)}
+          title="Stand at this point first. The new reading replaces this one."
+          data-testid="point-measure-again"
+        >
+          <RotateCw className="h-3.5 w-3.5" />
+          Measure again
+        </Button>
         <AlertDialogModal
           title={`Delete ${pointName(point)}?`}
           description="The measurement is removed from this survey. This cannot be undone."

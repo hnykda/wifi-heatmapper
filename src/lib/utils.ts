@@ -8,6 +8,7 @@ import { twMerge } from "tailwind-merge";
 import {
   IperfTestProperty,
   testTypes,
+  HeatmapProperty,
   MeasurementTestType,
   WifiResults,
   IperfResults,
@@ -97,6 +98,15 @@ export const snrOf = (
   return wifi.rssi - noise;
 };
 
+/**
+ * isNoSignal - a spot saved as "no signal": 0% and no RSSI. The RSSI stays
+ * 0, which means "no reading" everywhere, so nothing averages, subtracts or
+ * exports a dBm value nobody measured.
+ */
+export const isNoSignal = (
+  wifi: Pick<WifiResults, "rssi" | "signalStrength">,
+): boolean => wifi.signalStrength === 0 && wifi.rssi === 0;
+
 export const toMbps = (value: number): string => {
   return `${(value / 1000000).toFixed(2)}`;
 };
@@ -107,6 +117,7 @@ export const toMbps = (value: number): string => {
  *  snr: xx dB
  *  throughput: xxx.xx Mbps (two decimal places)
  *  jitter: xxxx ms (four significant digits)
+ *  packet loss: x.x% (two decimals below 1%)
  *  other numbers: just their value as a string
 
  * @param value
@@ -118,7 +129,7 @@ export const toMbps = (value: number): string => {
 export const metricFormatter = (
   value: number,
   metric: MeasurementTestType,
-  testType?: keyof IperfTestProperty | "snr",
+  testType?: HeatmapProperty,
   showSignalStrengthAsPercentage?: boolean,
 ): string => {
   if (metric === testTypes.snr || testType === "snr") {
@@ -135,11 +146,10 @@ export const metricFormatter = (
   if (testType === "jitterMs") {
     return `${value.toFixed(4)} ms`;
   }
-  if (
-    testType === "lostPackets" ||
-    testType === "retransmits" ||
-    testType === "packetsReceived"
-  ) {
+  if (testType === "packetLoss") {
+    return `${Number(value.toFixed(value < 1 ? 2 : 1))}%`;
+  }
+  if (testType === "retransmits") {
     return Math.round(value).toString();
   }
   return value.toFixed(2);
@@ -205,6 +215,20 @@ export const isValidMacAddress = (macAddress: string): boolean => {
   }
   return /^[0-9a-f]{12}$/.test(cleanedMacAddress);
 };
+/**
+ * The share of a fixed-rate (UDP) test's packets that got lost, in percent
+ * of those sent; null when the test gave no counts. packetsReceived is what
+ * arrived, without the lost ones (since schema version 3).
+ */
+export function packetLossPercent(
+  test: Pick<IperfTestProperty, "lostPackets" | "packetsReceived">,
+): number | null {
+  const { lostPackets: lost, packetsReceived: received } = test;
+  if (typeof lost !== "number" || typeof received !== "number") return null;
+  const sent = lost + received;
+  return lost >= 0 && received >= 0 && sent > 0 ? (lost / sent) * 100 : null;
+}
+
 /** UDP packets that arrived; null if iperf3 gave no count. */
 function arrivedPackets(
   totals: { packets?: number; lost_packets?: number } | undefined,

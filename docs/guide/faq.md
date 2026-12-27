@@ -10,7 +10,9 @@ order: 7
 
 Upload an existing plan of your home if you have one. Otherwise take a
 screenshot of your building from a map, or sketch it on paper and photograph
-it with your phone. Settings accepts PNG, JPEG and WebP.
+it with your phone. A phone app that scans rooms and exports a floor plan as
+a PDF or an image works too. The app accepts PNG, JPEG, WebP and PDF; you can
+also paste a screenshot or drop a file on the page.
 
 Heat maps are approximate by nature, so the plan does not need to be perfect
 or to scale. Reasonably close is enough: upload it and start clicking on the
@@ -51,7 +53,14 @@ One JSON file per floor plan, plus the images. In the desktop app:
 - Linux: `~/.local/share/com.github.hnykda.wifi-heatmapper/data`
 
 From source it is `data/` in the repository. Copy that folder to back up or
-move a survey. Set `WIFI_HEATMAPPER_DATA_DIR` to keep it elsewhere.
+move everything. Set `WIFI_HEATMAPPER_DATA_DIR` to keep it elsewhere.
+
+## How do I share one survey or move it to another computer?
+
+Click **Export JSON** on the **Survey points** tab. The file holds the points,
+the settings and the floor plan image. On the other computer, open the floor
+plan menu and choose **Import an exported survey**. See
+[adding a floor plan](using-the-app.md#adding-a-floor-plan).
 
 You can edit a survey file by hand. A value the app can't use falls back to
 its default and the rest still loads; a file that isn't valid JSON is left

@@ -1,4 +1,4 @@
-import { Gradient, HeatmapRange } from "@/lib/types";
+import { Gradient } from "@/lib/types";
 
 import { createWebGLContext } from "../utils/webGLUtils";
 import { createBackgroundLayerRenderer } from "./layers/imageLayerRenderer";
@@ -30,7 +30,8 @@ const mainRenderer = (
     minOpacity?: number;
     maxOpacity?: number;
     influenceRadius?: number;
-    valueRange: HeatmapRange;
+    /** see ColourScale in heatmap-scale.ts */
+    ticks: number[];
   }) => {
     const {
       width,
@@ -39,7 +40,7 @@ const mainRenderer = (
       maxOpacity = 0.7,
       influenceRadius = 100,
       backgroundImageSrc,
-      valueRange,
+      ticks,
     } = props;
 
     canvas.width = width;
@@ -57,7 +58,7 @@ const mainRenderer = (
       influenceRadius,
       minOpacity,
       maxOpacity,
-      valueRange,
+      ticks,
     });
   };
 

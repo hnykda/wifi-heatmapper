@@ -552,6 +552,9 @@ fn main() {
                 .inner_size(1280.0, 860.0)
                 .min_inner_size(720.0, 520.0)
                 .center()
+                // Let the page have dropped files (a floor plan): Tauri's own
+                // drop handler keeps them from it.
+                .disable_drag_drop_handler()
                 // Links out of the app (GitHub, docs) open in the browser.
                 .on_navigation(|url| {
                     let external = matches!(url.scheme(), "http" | "https" | "mailto")

@@ -2,6 +2,58 @@
 
 _This section follows the precepts of [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) so that future readers can understand the state and evolution of the project._
 
+## Version 1.1.0 - 2026-12-27
+
+Fix a survey without starting over, bring your own plan more easily, and get
+an answer from the heat maps instead of just colours.
+
+### Added
+
+* **Before and after.** Keep a survey's readings, change something, measure
+  the points again, and the Heat maps tab shows both maps and at how many
+  points the signal and speed got better or worse.
+* **"What this shows"** above the heat maps names the weak spots, the spots
+  where the computer stayed on a clearly weaker access point, and slow spots
+  with a good signal.
+* **Measure a point again in place**, from its details. It keeps its name and
+  position. Idea from @sgaechter's fork.
+* **Save a spot without a connection as "No signal"**, so dead spots are on
+  the map too. Only offered when Wi-Fi is on but not connected.
+* **Drag a misplaced point** while its details are open.
+* **PDF floor plans** ([#160](https://github.com/hnykda/wifi-heatmapper/issues/160),
+  thanks @Tobias-Lauerbach), with a choice of page. Idea from
+  BlckIT/RF-Site-Survey. PDFs are drawn on your computer.
+* **Paste or drop a floor plan** anywhere on the page
+  ([#150](https://github.com/hnykda/wifi-heatmapper/issues/150), thanks
+  @richb-hanover).
+* **Import a survey with its floor plan.** Export JSON now has the image in
+  it; the floor plan menu imports the file here or on another computer.
+
+### Changed
+
+* **Speed maps mean the same in every survey**: red below 5 Mbps, green from
+  25, and darker green up to 1000. Before, a good speed could be red because
+  another spot was faster. Fixed scales and your own colours work as before.
+* **Jitter, lost packets and retransmits are green when low.** Jitter and
+  lost packets are judged by the limits for calls, 40 ms and 2%.
+* **Lost packets are a percentage** of those sent, and the "Packets received"
+  map is gone. Fixed scales saved for these two are dropped.
+* **Heat map choices stay** when you switch tabs.
+* MCP server: `get_survey` has the same findings as the app, weak means below
+  40% (was 55%), lost packets are a percentage, and `rssiDbm` is `null` at a
+  spot saved as no signal.
+* "Wi-Fi is off" and "No Wi-Fi adapter found" are separate messages now.
+
+### Fixed
+
+* **Floor plan images over 10 MB could not be uploaded.** The limit is 40 MB.
+* **macOS without the Wi-Fi helper** saved a 0% point when Wi-Fi was not
+  connected. It says so now.
+
+### Removed
+
+* The `blur` setting, which did nothing. Files that have it still load.
+
 ## Version 1.0.2 - 2026-12-27
 
 Fixes wrong numbers. Saved surveys are corrected when you open them, so

@@ -15,6 +15,11 @@ import {
   bySignalStrength,
 } from "./utils";
 import { initLocalization } from "./localization";
+import {
+  failedReading,
+  NotConnectedError,
+  WifiOffError,
+} from "./not-connected";
 import * as wlanApi from "./wlan-api";
 import { ERROR_ACCESS_DENIED } from "./wlan-api-parse";
 import { getLogger } from "./logger";
@@ -440,9 +445,6 @@ export function wlanApiFailureMessage(err: unknown): string | null {
   return null;
 }
 
-const NOT_CONNECTED_MESSAGE =
-  "Wi-Fi is not connected. Connect to a Wi-Fi network and try again.";
-
 /**
  * WindowsWifiActions - reads Wi-Fi details from wlanapi.dll (see wlan-api.ts),
  * so nothing depends on the display language. If koffi cannot be loaded or
@@ -495,7 +497,14 @@ export class WindowsWifiActions extends NetshWifiActions {
         }
         await delay(300);
       }
-      return { SSIDs: [], reason: NOT_CONNECTED_MESSAGE };
+      const unavailable = await wlanApi.wifiUnavailable();
+      return failedReading(
+        unavailable === "off"
+          ? new WifiOffError()
+          : unavailable === "no-adapter"
+            ? new Error("No Wi-Fi adapter found.")
+            : new NotConnectedError(),
+      );
     } catch (err) {
       const message = wlanApiFailureMessage(err);
       if (message) return { SSIDs: [], reason: message };

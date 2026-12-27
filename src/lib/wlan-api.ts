@@ -30,6 +30,7 @@ import {
   decodeConnectionAttributes,
   decodeInterfaceList,
   interfaceListSize,
+  isRadioOff,
 } from "./wlan-api-parse";
 
 /** A WLAN API call returned a Win32 error code */
@@ -265,6 +266,27 @@ export async function getCurrentConnection(): Promise<WifiResults | null> {
       if (wifi) return wifi;
     }
     return null;
+  });
+}
+
+/**
+ * Why no interface can be connected: "no-adapter", or "off" when every
+ * radio is switched off. Null when Wi-Fi is on (or its state is unknown).
+ */
+export async function wifiUnavailable(): Promise<"no-adapter" | "off" | null> {
+  return withHandle(async (api, handle) => {
+    const interfaces = enumInterfaces(api, handle);
+    if (interfaces.length === 0) return "no-adapter";
+    const off = interfaces.every((iface) => {
+      try {
+        return isRadioOff(
+          queryInterface(api, handle, iface, WLAN_INTF_OPCODE.radio_state, 4),
+        );
+      } catch {
+        return false;
+      }
+    });
+    return off ? "off" : null;
   });
 }
 

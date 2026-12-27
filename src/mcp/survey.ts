@@ -23,8 +23,13 @@ import {
   type ScannedNetwork,
 } from "../lib/nearby-networks";
 import {
+  DEFAULT_THRESHOLDS,
+  type SummaryThresholds,
+} from "../lib/survey-findings";
+import {
   isValidMacAddress,
   normalizeMacAddress,
+  packetLossPercent,
   snrOf,
   validNoise,
 } from "../lib/utils";
@@ -41,7 +46,10 @@ const known = (n: number | undefined) =>
 export interface PointTest {
   mbps: number;
   jitterMs?: number | null;
+  /** lost packets in percent of those sent, as the app's map shows it */
+  packetLossPercent?: number | null;
   lostPackets?: number | null;
+  /** packets that arrived, without the lost ones */
   packetsReceived?: number | null;
   retransmits?: number;
 }
@@ -87,7 +95,8 @@ export interface PointRecord {
   bssid: string;
   apName: string | null;
   signalPercent: number;
-  rssiDbm: number;
+  /** null at a spot saved as "no signal" (signalPercent 0) */
+  rssiDbm: number | null;
   /** dBm, or null where the platform reports no noise (Windows) */
   noiseDbm: number | null;
   /** RSSI minus noise, in dB */
@@ -116,6 +125,10 @@ export interface PointRecord {
   scan?: ScanEntry[];
 }
 
+/** A spot the person saved as "no signal" (isNoSignal in lib/utils.ts). */
+export const isNoSignalRecord = (p: PointRecord): boolean =>
+  p.signalPercent === 0 && p.rssiDbm === null;
+
 function describeTest(
   test: IperfTestProperty | null | undefined,
   kind: "tcp" | "udp",
@@ -129,6 +142,8 @@ function describeTest(
   } else {
     out.jitterMs =
       typeof test.jitterMs === "number" ? round(test.jitterMs, 3) : null;
+    const loss = packetLossPercent(test);
+    out.packetLossPercent = loss === null ? null : round(loss, 2);
     out.lostPackets = test.lostPackets;
     out.packetsReceived = test.packetsReceived;
   }
@@ -202,7 +217,7 @@ export function describePoint(
     bssid: w.bssid ?? "",
     apName: apNameFor(w.bssid, apMapping) ?? null,
     signalPercent: w.signalStrength,
-    rssiDbm: w.rssi,
+    rssiDbm: known(w.rssi),
     noiseDbm: validNoise(w.noise),
     snrDb: snrOf(w),
     channel: known(w.channel),
@@ -245,24 +260,6 @@ export function stats(values: number[], digits = 1): Stats | null {
     max: round(v[v.length - 1], digits),
   };
 }
-
-export interface SummaryThresholds {
-  /**
-   * Signal below this (%) is weak. 55% is -67 dBm, where the heat map's
-   * default colours turn from yellow to green (survey-defaults.ts).
-   */
-  weakSignalPercent: number;
-  /** Signal below this (%) is a dead zone. 25% is about -85 dBm. */
-  deadSignalPercent: number;
-  /** TCP download below this (Mbps) is slow. */
-  slowDownloadMbps: number;
-}
-
-export const DEFAULT_THRESHOLDS: SummaryThresholds = {
-  weakSignalPercent: 55,
-  deadSignalPercent: 25,
-  slowDownloadMbps: 25,
-};
 
 /** Metrics summarised, with how to read each from a point record. */
 const METRICS: {
@@ -318,16 +315,16 @@ const METRICS: {
     read: (p) => p.udpUpload?.jitterMs,
   },
   {
-    key: "udpDownloadLostPackets",
-    unit: "count",
-    digits: 0,
-    read: (p) => p.udpDownload?.lostPackets,
+    key: "udpDownloadPacketLoss",
+    unit: "%",
+    digits: 2,
+    read: (p) => p.udpDownload?.packetLossPercent,
   },
   {
-    key: "udpUploadLostPackets",
-    unit: "count",
-    digits: 0,
-    read: (p) => p.udpUpload?.lostPackets,
+    key: "udpUploadPacketLoss",
+    unit: "%",
+    digits: 2,
+    read: (p) => p.udpUpload?.packetLossPercent,
   },
 ];
 
@@ -349,6 +346,7 @@ export interface SurveySummary {
   thresholds: SummaryThresholds;
   metrics: Record<string, (Stats & { unit: string }) | null>;
   deadZonePointIds: string[];
+  /** weak but not dead: the app's "weak" is both lists together */
   weakSignalPointIds: string[];
   slowDownloadPointIds: string[];
   accessPoints: AccessPointSeen[];
@@ -377,6 +375,7 @@ export function summarizeSurvey(
 
   const byBssid = new Map<string, PointRecord[]>();
   for (const p of enabled) {
+    if (isNoSignalRecord(p)) continue; // no access point there
     const key = p.bssid || "(unknown)";
     byBssid.set(key, [...(byBssid.get(key) ?? []), p]);
   }

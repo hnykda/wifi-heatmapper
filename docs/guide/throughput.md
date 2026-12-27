@@ -78,11 +78,12 @@ per spot. New surveys start with it off; older surveys keep it on.
 | Test | Heat maps you get |
 |---|---|
 | Download and upload speed (TCP) | speed in Mbps; resent data (retransmits) for download |
-| Fixed-rate download and upload (UDP) | speed that arrived in Mbps, jitter (variation in delay, ms), lost packets, packets received |
+| Fixed-rate download and upload (UDP) | speed that arrived in Mbps, jitter (variation in delay, ms), lost packets in percent of those sent |
 
 The download and upload tests send as fast as the connection allows. The
 fixed-rate tests send at a steady rate and show how evenly the data arrives,
-which matters for calls and games. For "how good is the coverage here",
+which matters for calls and games: green is little jitter and few lost
+packets. For "how good is the coverage here",
 signal and download/upload speed are enough.
 
 **The fixed-rate (UDP) tests are capped at 100 Mbps** by `-b 100M` in their
@@ -97,11 +98,23 @@ that gives useful numbers, and longer tests are steadier still. Extra iperf3 opt
 parallel streams, or the UDP cap) go under **Advanced: iperf3 options** in
 Settings; the server, port and duration come from the settings above.
 
+## Reading the speed maps
+
+Red is below 5 Mbps (a video call struggles), yellow is 5 to 25, and green
+starts at 25 Mbps, enough for a 4K stream. Faster spots are a darker green.
+The scale is the same for every survey; [how it
+works](how-it-works.md#what-the-speed-colours-mean) says where the limits
+come from.
+
 ## Comparing before and after
 
-Use **Colour scales** on the **Heat maps** tab to fix the lower and upper
-value of each map, for example download speed 0–500 Mbps and fixed-rate
-upload jitter 0–20 ms. Use the same ranges in your before and after surveys
-(say, before and after adding a mesh node) and the colours mean the same
-numbers. Ranges are saved with each survey and used in downloaded maps. See
-[heat maps](using-the-app.md#heat-maps) for units and details.
+To see whether a change helped, such as moving the router or adding a mesh
+node, use [before and after](using-the-app.md#before-and-after) on the **Heat
+maps** tab. It compares the same points, in words and as a pair of maps.
+
+All maps except retransmits use the same colours in every survey, so two
+separate surveys compare as they are too. For a finer comparison, or for
+retransmits, use **Colour scales** on the **Heat maps** tab to fix the lower
+and upper value of each map to the same range in both, for example download
+speed 0–500 Mbps. Ranges are saved with each survey and used in downloaded
+maps. See [heat maps](using-the-app.md#heat-maps) for units and details.

@@ -9,7 +9,7 @@
  *   ├── server.js             Next's `output: "standalone"` server
  *   ├── node_modules/         only what server.js needs (traced by Next)
  *   ├── .next/                server build + .next/static
- *   ├── public/, assets/      favicon, bundled floor plans
+ *   ├── public/, assets/      favicon, pdf.js (public/pdfjs), bundled floor plans
  *   ├── data/localization/    netsh label tables (Windows)
  *   └── helpers/              macOS only: WiFiHeatmapperHelper.app
  *
@@ -202,6 +202,8 @@ for (const name of readdirSync(standalone)) {
 cpSync(join(distDir, "static"), join(outDir, distDirName, "static"), {
   recursive: true,
 });
+// public/pdfjs (PDF floor plans) was put there by the build above:
+// scripts/copy-pdfjs.mjs, called from next.config.mjs
 cpSync(join(repoRoot, "public"), join(outDir, "public"), { recursive: true });
 cpSync(join(repoRoot, "assets"), join(outDir, "assets"), { recursive: true });
 cpSync(
@@ -244,6 +246,7 @@ run(
   { shell: false },
 );
 console.log(`server            ${mib(outDir)}`);
+console.log(`  pdf.js          ${mib(join(outDir, "public", "pdfjs"))}`);
 
 // 3. The Node runtime.
 const nodeBin = await officialNodeBinary(NODE_VERSION);

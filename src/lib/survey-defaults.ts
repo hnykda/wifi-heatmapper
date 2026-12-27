@@ -69,6 +69,11 @@ function gradientKey(gradient: Gradient): string {
     .join(";");
 }
 
+/** True if the survey still has the default colours. */
+export function isDefaultGradient(gradient: Gradient): boolean {
+  return gradientKey(gradient) === gradientKey(defaultGradient());
+}
+
 /** True if `gradient` is the default of an earlier version. */
 export function isPreviousDefaultGradient(gradient: Gradient): boolean {
   const key = gradientKey(gradient);
@@ -115,7 +120,6 @@ export function defaultSurvey(floorPlan: string): SurveyDocument {
     radiusDivider: null,
     maxOpacity: 0.7,
     minOpacity: 0.2,
-    blur: 0.99,
     showPointValues: false,
     pointValueScale: defaultPointValueScale,
     pointValueOpacity: defaultPointValueOpacity,

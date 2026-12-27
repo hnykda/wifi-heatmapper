@@ -182,6 +182,15 @@ and gives it to the server's memory (see [The sudo password](#the-sudo-password)
   _api/media/[name]/route.ts_: GET serves the image, DELETE removes it.
   Images are served through the API (not from _public/_) so uploads work
   with a production build.
+  A PDF never reaches the server: _lib/pdf-floorplan.ts_ draws the chosen
+  page to a PNG in the browser. pdf.js is loaded only then, from
+  _public/pdfjs_, which _scripts/copy-pdfjs.mjs_ fills from node_modules at
+  every dev start and build (called from _next.config.mjs_).
+
+* _api/surveys/[name]/export/route.ts_ and _api/surveys/import/route.ts_:
+  a survey with its floor plan image as one JSON file: the survey file plus
+  `exportVersion` and `floorplanImage` (base64). See
+  _lib/survey-transfer.ts_ for the checks an imported file goes through.
 
 * _api/settings/route.ts_: GET reads a survey (or lists them), PATCH
   changes settings, DELETE removes the file. POST replaces a whole survey;
@@ -221,7 +230,9 @@ at a time.
 * `POST /api/start-task?action=start` with `{ survey, x, y, settings }`
   starts one for that spot and answers `{ jobId }`, or 409 (with the
   running job's id) while another measures or saves. A job that was just
-  cancelled gets a few seconds to finish stopping first.
+  cancelled gets a few seconds to finish stopping first. With `pointId`
+  that point is measured again: `replaceReading()` swaps its reading and
+  keeps the rest; if the point is gone by then, the job ends in `error`.
 * The job runs `runSurveyTests()` (_lib/iperfRunner.ts_) with the job's
   `AbortSignal`. The signal is passed to every command it runs, so
   `POST /api/start-task?action=stop` with `{ jobId }` kills a running
@@ -233,6 +244,15 @@ at a time.
   becomes `done` with the new point's id. The browser doesn't save it, so
   closing or reloading the tab mid-measurement loses nothing. Errors end
   in `error`, and nothing is saved. A job is stopped after 10 minutes.
+* A job that failed because Wi-Fi is on but not connected carries
+  `notConnected` (the scanners set it, see _lib/not-connected.ts_; never
+  matched from the message). `POST /api/start-task?action=save-no-signal`
+  with its `{ jobId }` then saves the spot with signal 0% and RSSI 0,
+  which means "no reading" everywhere; `isNoSignal()` recognises it.
+* `POST /api/surveys/<name>/comparison` keeps every point's reading as its
+  `before` (_lib/survey-ops.ts_ `setComparison()`), `DELETE` forgets them.
+  Measuring a point again leaves `before` in place; _lib/comparison.ts_
+  compares the two for the Heat maps tab.
 * `GET /api/events` is a server-sent event stream. Every open stream (one
   per tab) gets every event: the job keeps a set of listeners. Connecting
   changes nothing about a running job; a stream that connects while one
@@ -362,7 +382,11 @@ strength or throughput across the floorplan.
 
 Values are scaled to the colour range (0..1) in JavaScript before they go
 to the GPU, and clamped only after interpolation, so measurements outside a
-fixed range still pull on their neighbours.
+fixed range still pull on their neighbours. The shader then places the value
+between the scale's ticks (`resolveColourScale` in _lib/heatmap-scale.ts_):
+six values, evenly spaced along the colours from poor to good. Most maps have
+even steps; the automatic speed scale does not, and the ticks fall for maps
+where low is good.
 
 ## Radius slider in Heatmaps
 

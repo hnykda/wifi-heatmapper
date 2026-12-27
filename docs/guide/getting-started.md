@@ -61,7 +61,8 @@ The app opens on the **Floor plan** tab with a demo flat and sample
 measurements, so you can look at the **Heat maps** tab before you measure
 anything.
 
-1. **Your floor plan.** Click **Upload your floor plan** at the top. A
+1. **Your floor plan.** Click **Upload your floor plan** at the top, or
+   paste or drop the file on the page. It can be an image or a PDF. A
    photo of a pencil sketch is fine; it does not need to be to scale (see the
    [FAQ](faq.md#how-do-i-make-a-floor-plan)). **Measuring** starts at
    **Signal only**; to measure speed too, [set up speed tests](throughput.md).
@@ -85,13 +86,25 @@ Green is good: -67 dBm or better, enough for video calls. Yellow is usable
 but shaky, and red is too weak for a reliable connection. [Using the app](using-the-app.md)
 explains every tab and setting.
 
-**Reading the map.** Red and yellow patches are the weak spots and dead
-zones. If a whole wing is weak, move the router towards it or add a mesh
-node or access point about halfway between the router and that area, then
-survey again with the same [colour scales](using-the-app.md#heat-maps) to
+**What this shows**, above the maps, names the spots that stand out, once you
+have three points.
+
+### Weak or slow spots
+
+Red and yellow patches are the weak spots and dead zones. If a whole wing is
+weak, move the router towards it or add a mesh node or access point about
+halfway between the router and that area, then survey again with the same [colour scales](using-the-app.md#heat-maps) to
 see the difference. If the signal is strong but the speed is low, coverage
 is not the problem: look at a crowded channel, interference, or the
 connection behind the router.
+
+If the computer stayed on a clearly weaker access point than another one it
+could hear, coverage is not the problem either: the device holds on to the
+far one. Turning Wi-Fi off and on makes it choose again. To make devices
+switch sooner, look for a "roaming" or "fast roaming" setting on your access
+points, or lower the transmit power of the one they hold on to.
+
+### More help
 
 **Rather be guided?** An AI agent such as Claude can plan the survey, tell
 you where to stand, take each measurement once you say you're there, and

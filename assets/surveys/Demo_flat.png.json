@@ -772,7 +772,6 @@
   "radiusDivider": null,
   "maxOpacity": 0.7,
   "minOpacity": 0.2,
-  "blur": 0.99,
   "gradient": {
     "0": "rgba(255, 0, 0, 0.6)",
     "1": "rgba(0, 255, 0, 0.6)",

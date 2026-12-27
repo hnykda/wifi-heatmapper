@@ -38,8 +38,8 @@ export function HeatmapLookSettings() {
           <DialogTitle>Heat map colours</DialogTitle>
           <DialogDescription>
             Green is good. The signal scale runs from 0% (no signal, -100 dBm)
-            to 100% (-40 dBm). Speed maps use the same colours across their own
-            range, or a fixed one set under Colour scales.
+            to 100% (-40 dBm). Speed maps are green from 25 Mbps, and use these
+            colours once you change them or set a fixed scale.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">

@@ -229,7 +229,6 @@ beforeAll(async () => {
       radiusDivider: 150,
       maxOpacity: 0.7,
       minOpacity: 0.2,
-      blur: 0.99,
       gradient: { 0: "red", 1: "green" },
       iperfCommands: { ...defaultIperfCommands },
       meta: {
@@ -545,6 +544,7 @@ describe("MCP server over stdio against a fake app", () => {
     });
     expect(r.summary.deadZonePointIds).toEqual(["Point_2"]);
     expect(r.summary.slowDownloadPointIds).toEqual(["Point_2"]);
+    expect(r.summary.findings).toEqual([]); // two points say nothing
     expect(r.summary.accessPoints[0]).toMatchObject({
       apName: "Hall",
       points: 2,
@@ -639,7 +639,14 @@ describe("MCP server over stdio against a fake app", () => {
       rows: 2,
       x: [50, 150, 250, 350],
       y: [50, 150],
-      colourScale: { min: 0, max: 400, fixed: false },
+      // the survey has its own colours: spread over the map's range
+      colourScale: {
+        min: 0,
+        max: 400,
+        ticks: [0, 80, 160, 240, 320, 400],
+        lowIsGood: false,
+        fixed: false,
+      },
     });
     // the cell centred on (150, 50) is nearer Point_1 (400 Mbps)
     expect(r.values[0][1]).toBeGreaterThan(300);

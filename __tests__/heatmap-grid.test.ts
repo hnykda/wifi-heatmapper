@@ -146,6 +146,25 @@ describe("heatmapPoints and influenceRadius (mirror Heatmaps.tsx)", () => {
     ).toEqual([3, 3, 3]);
   });
 
+  it("maps lost packets as a share of those sent, where they were counted", () => {
+    const udp = (
+      lostPackets: number | null,
+      packetsReceived: number | null,
+    ) => {
+      const p = point("u", 0, 0, 50);
+      p.iperfData.udpDownload = iperfTestResult(1e6, {
+        lostPackets,
+        packetsReceived,
+      });
+      return p;
+    };
+    const values = heatmapPoints(
+      [udp(10, 990), udp(0, 500), udp(5, 0), udp(0, 0), udp(null, 3)],
+      "udpDownload-packetLoss",
+    ).map((p) => p.value);
+    expect(values).toEqual([1, 0, 100]);
+  });
+
   it("uses the saved radius or the automatic one over enabled points", () => {
     expect(
       influenceRadius({ radiusDivider: 42, surveyPoints: points }),
@@ -162,9 +181,9 @@ describe("heatmapPoints and influenceRadius (mirror Heatmaps.tsx)", () => {
   it("knows the map keys and units", () => {
     expect(isGridHeatmapKey("udpUpload-jitterMs")).toBe(true);
     expect(isGridHeatmapKey("tcpUpload-jitterMs")).toBe(false);
-    expect(parseHeatmapKey("udpDownload-lostPackets")).toEqual({
+    expect(parseHeatmapKey("udpDownload-packetLoss")).toEqual({
       metric: "udpDownload",
-      property: "lostPackets",
+      property: "packetLoss",
     });
     expect(toDisplayUnits("bitsPerSecond", 12_500_000)).toBe(12.5);
     expect(toDisplayUnits("jitterMs", 1.5)).toBe(1.5);

@@ -24,7 +24,9 @@ import {
   parseHeatmapKey,
   toDisplayUnits,
 } from "../lib/heatmap-grid";
-import { resolveHeatmapRange, toDisplayRange } from "../lib/heatmap-scale";
+import { lowIsGood, resolveColourScale } from "../lib/heatmap-scale";
+import { defaultGradient } from "../lib/survey-defaults";
+import { DEFAULT_THRESHOLDS, surveyFindings } from "../lib/survey-findings";
 import type { MeasurementTestType, SurveyPoint } from "../lib/types";
 import { sanitizeFilename } from "../lib/utils";
 import { POINT_LABEL_MAX } from "../lib/point-label";
@@ -46,7 +48,6 @@ import {
   toSettingsPatch,
 } from "./settings-allowlist";
 import {
-  DEFAULT_THRESHOLDS,
   describeAccessPoints,
   describePoint,
   describeScannedAccessPoints,
@@ -240,7 +241,7 @@ export function createMcpServer(client: AppClient, version: string): McpServer {
       description:
         "All points of a survey (id and the name the person gave it, if any, position in floor-plan pixels, signal %, RSSI dBm, SSID/BSSID, access point name, " +
         "iperf3 results, enabled or not) and a summary: min/median/max per metric over enabled points, " +
-        "dead-zone, weak and slow points, and the access points seen. Throughput is in Mbps; null means the test did not run. " +
+        "dead-zone, weak and slow points, the access points seen, and findings: what stands out, in the sentences the app shows above its heat maps. Throughput is in Mbps; null means the test did not run. " +
         "accessPointLocations are where the person marked their routers and access points on the plan (name, position, note, the BSSIDs it broadcasts); they are not measurements. " +
         "If the survey scanned all access points (scanNearby), each point has accessPointsInRange (null: measured without a scan) and the summary has scannedAccessPoints: " +
         "every access point radio heard, with its band, channels, how many points heard it, its strongest signal and where; own marks the person's network, the rest are neighbours (useful for choosing a channel). " +
@@ -253,7 +254,7 @@ export function createMcpServer(client: AppClient, version: string): McpServer {
           .max(100)
           .optional()
           .describe(
-            `Signal below this is weak (default ${DEFAULT_THRESHOLDS.weakSignalPercent}%, -67 dBm)`,
+            `Signal below this is weak (default ${DEFAULT_THRESHOLDS.weakSignalPercent}%, -76 dBm, where the signal map turns red)`,
           ),
         deadSignalPercent: z
           .number()
@@ -293,14 +294,15 @@ export function createMcpServer(client: AppClient, version: string): McpServer {
             includeScans: args.includeScans === true,
           }),
         );
-        const summary = summarizeSurvey(points, {
+        const thresholds = {
           weakSignalPercent:
             args.weakSignalPercent ?? DEFAULT_THRESHOLDS.weakSignalPercent,
           deadSignalPercent:
             args.deadSignalPercent ?? DEFAULT_THRESHOLDS.deadSignalPercent,
           slowDownloadMbps:
             args.slowDownloadMbps ?? DEFAULT_THRESHOLDS.slowDownloadMbps,
-        });
+        };
+        const summary = summarizeSurvey(points, thresholds);
         return ok({
           name: args.name,
           floorPlan: {
@@ -316,6 +318,7 @@ export function createMcpServer(client: AppClient, version: string): McpServer {
             ? { appVersion: survey.meta.appVersion, os: survey.meta.osName }
             : null,
           summary: {
+            findings: surveyFindings(surveyPoints, apNames, thresholds),
             ...summary,
             ...(hasScans(surveyPoints)
               ? {
@@ -454,7 +457,7 @@ export function createMcpServer(client: AppClient, version: string): McpServer {
           .record(z.string(), scale.nullable())
           .optional()
           .describe(
-            `Fixed colour scales by map (${HEATMAP_KEYS.join(", ")}), in %, Mbps, ms or counts; null removes one`,
+            `Fixed colour scales by map (${HEATMAP_KEYS.join(", ")}), in % (signal, packet loss), Mbps, ms, dB or counts; null removes one`,
           ),
       },
       annotations: {
@@ -503,7 +506,7 @@ export function createMcpServer(client: AppClient, version: string): McpServer {
       description:
         "Copy settings from one survey to another and save the target survey, e.g. to set up a second floor plan like the first. " +
         "parts: speed (measure signal only or signal and speed, iperf3 server, test duration, extra iperf3 options, scanning all access points), " +
-        "apNames (access point names), heatmapLook (heat spot radius, opacity, blur, reading labels, colours, fixed colour scales). " +
+        "apNames (access point names), heatmapLook (heat spot radius, opacity, reading labels, colours, fixed colour scales). " +
         "Points, the floor plan, its size and the sudo password are never copied. Changes are real.",
       inputSchema: {
         from: nameArg.describe("Survey to copy from, as list_surveys names it"),
@@ -650,7 +653,7 @@ export function createMcpServer(client: AppClient, version: string): McpServer {
           radiusDivider: survey.radiusDivider ?? null,
           surveyPoints,
         });
-        const digits = unit === "ms" ? 2 : 1;
+        const digits = unit === "ms" || property === "packetLoss" ? 2 : 1;
         const grid = computeHeatmapGrid({
           points,
           width,
@@ -660,14 +663,12 @@ export function createMcpServer(client: AppClient, version: string): McpServer {
           round: (v) => Math.round(v * 10 ** digits) / 10 ** digits,
         });
         const savedScale = survey.heatmapRanges?.[metric];
-        const range = toDisplayRange(
+        const ticks = resolveColourScale(
           property,
-          resolveHeatmapRange(
-            property,
-            raw.map((p) => p.value),
-            savedScale,
-          ),
-        );
+          raw.map((p) => p.value),
+          survey.gradient ?? defaultGradient(),
+          savedScale,
+        ).ticks.map((v) => toDisplayUnits(property, v));
         return ok({
           name: args.name,
           metric,
@@ -702,8 +703,11 @@ export function createMcpServer(client: AppClient, version: string): McpServer {
           radius: { pixels: radius, automatic },
           floorPlan: { width, height },
           colourScale: {
-            min: range.min,
-            max: range.max,
+            min: Math.min(...ticks),
+            max: Math.max(...ticks),
+            // evenly spaced along the legend, from the poor end to the good
+            ticks,
+            lowIsGood: lowIsGood(property),
             fixed: savedScale?.enabled === true,
             note: "Colours clamp to this range; values outside it show as the end colours.",
           },

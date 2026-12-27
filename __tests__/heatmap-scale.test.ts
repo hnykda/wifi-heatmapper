@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   heatmapKey,
   isValidHeatmapRange,
+  resolveColourScale,
   resolveHeatmapRange,
   toDisplayRange,
 } from "../src/lib/heatmap-scale";
+import { defaultGradient } from "../src/lib/survey-defaults";
+import { getColorAt } from "../src/lib/utils-gradient";
 import { normalizeHeatmapRanges } from "../src/lib/schema";
-import { HeatmapRanges, IperfTestProperty } from "../src/lib/types";
+import { HeatmapProperty, HeatmapRanges } from "../src/lib/types";
 
 describe("heat map scales", () => {
   it("builds per-map keys, with one standalone signal map", () => {
@@ -65,12 +68,11 @@ describe("heat map scales", () => {
     expect(ranges["tcpUpload-bitsPerSecond"]!.max).toBe(200);
   });
 
-  it.each<keyof IperfTestProperty>([
+  it.each<HeatmapProperty>([
     "signalStrength",
     "jitterMs",
-    "lostPackets",
+    "packetLoss",
     "retransmits",
-    "packetsReceived",
   ])("keeps %s bounds in their original units", (property) => {
     const range = { min: 2, max: 20 };
     expect(
@@ -92,13 +94,26 @@ describe("heat map scales", () => {
     expect(raw).toEqual({ min: 0, max: 500e6 });
   });
 
-  it.each<keyof IperfTestProperty>([
-    "bitsPerSecond",
-    "jitterMs",
-    "lostPackets",
-    "retransmits",
-    "packetsReceived",
-  ])(
+  it("jitter and lost packets have a range of their own", () => {
+    for (const values of [[], [0.05], [80, 400]]) {
+      expect(resolveHeatmapRange("jitterMs", values)).toEqual({
+        min: 0,
+        max: 90,
+      });
+      expect(resolveHeatmapRange("packetLoss", values)).toEqual({
+        min: 0,
+        max: 5,
+      });
+    }
+  });
+
+  it("retransmits follow the maximum, but not below 100", () => {
+    expect(resolveHeatmapRange("retransmits", []).max).toBe(100);
+    expect(resolveHeatmapRange("retransmits", [3, 12]).max).toBe(100);
+    expect(resolveHeatmapRange("retransmits", [3, 840]).max).toBe(840);
+  });
+
+  it.each<HeatmapProperty>(["bitsPerSecond"])(
     "uses a positive one-unit fallback for %s without usable data",
     (property) => {
       for (const values of [[], [0, 0], [-5, -1], [NaN, Infinity, -Infinity]]) {
@@ -162,7 +177,7 @@ describe("heat map scales", () => {
   it("falls back to automatic for invalid enabled bounds", () => {
     expect(
       resolveHeatmapRange("jitterMs", [15], { enabled: true, min: 10, max: 5 }),
-    ).toEqual({ min: 0, max: 15 });
+    ).toEqual({ min: 0, max: 90 });
   });
 
   it("rejects signal above 100%, overflowing and collapsed converted bounds", () => {
@@ -233,7 +248,7 @@ describe("normalizeHeatmapRanges", () => {
         "tcpUpload-bitsPerSecond": { ...valid, enabled: "false" },
         "udpDownload-jitterMs": null,
         "udpUpload-jitterMs": "0–20",
-        "udpDownload-lostPackets": { ...valid, enabled: false, max: -1 },
+        "udpDownload-packetLoss": { ...valid, enabled: false, max: -1 },
         signalStrength: { ...valid, enabled: null },
         bitsPerSecond: { min: 0, max: 20 },
         jitterMs: { ...valid, enabled: "true" },
@@ -269,5 +284,120 @@ describe("signal-to-noise ratio scale", () => {
     });
     expect(ranges.snr).toEqual({ enabled: true, min: 5, max: 45 });
     expect(normalizeHeatmapRanges({ snr: { min: 5, max: 45 } })).toEqual({});
+  });
+});
+
+describe("colours", () => {
+  /** The colour the legend and the map give a value. */
+  function colourOf(
+    value: number,
+    ...args: Parameters<typeof resolveColourScale>
+  ) {
+    const { ticks, gradient } = resolveColourScale(...args);
+    const sign = Math.sign(ticks[5] - ticks[0]);
+    let position = 0;
+    for (let i = 0; i < 5; i++) {
+      const part =
+        ((value - ticks[i]) * sign) / ((ticks[i + 1] - ticks[i]) * sign);
+      position += Math.min(1, Math.max(0, part)) / 5;
+    }
+    const { r, g, b } = getColorAt(position, gradient);
+    return [r, g, b].join();
+  }
+  const RED = "255,0,0";
+  const YELLOW = "255,255,0";
+  const GREEN = "0,255,0";
+  const own = { 0: "rgba(0, 0, 255, 1)", 1: "rgba(255, 255, 255, 1)" };
+
+  it("speed: a speed keeps its colour whatever the best spot reached", () => {
+    for (const best of [30e6, 850e6, 5000e6]) {
+      const speed = (mbps: number) =>
+        colourOf(mbps * 1e6, "bitsPerSecond", [best], defaultGradient());
+      expect(speed(0)).toBe(RED);
+      expect(speed(4)).toBe(RED);
+      expect(speed(5)).toBe(YELLOW);
+      expect(speed(20)).toBe(YELLOW);
+      expect(speed(25)).toBe(GREEN);
+      // all good, still told apart
+      const fast = [25, 60, 100, 300, 600, 1000].map(speed);
+      expect(new Set(fast).size).toBe(fast.length);
+      expect(speed(3000)).toBe(speed(1000));
+    }
+  });
+
+  it("speed: a fixed scale and own colours work as set up", () => {
+    const fixed = { min: 100, max: 600, enabled: true };
+    expect(
+      resolveColourScale("bitsPerSecond", [850e6], defaultGradient(), fixed),
+    ).toEqual({
+      ticks: [100e6, 200e6, 300e6, 400e6, 500e6, 600e6],
+      gradient: defaultGradient(),
+    });
+    expect(resolveColourScale("bitsPerSecond", [500e6], own)).toEqual({
+      ticks: [0, 100e6, 200e6, 300e6, 400e6, 500e6],
+      gradient: own,
+    });
+    // a fixed scale that is switched off
+    expect(
+      resolveColourScale("bitsPerSecond", [850e6], defaultGradient(), {
+        ...fixed,
+        enabled: false,
+      }).ticks[5],
+    ).toBe(1000e6);
+  });
+
+  it.each<HeatmapProperty>(["jitterMs", "packetLoss", "retransmits"])(
+    "%s: low is green, high is red, also with a fixed scale",
+    (property) => {
+      const g = defaultGradient();
+      expect(colourOf(0, property, [0, 100], g)).toBe(GREEN);
+      expect(colourOf(100, property, [0, 100], g)).toBe(RED);
+      expect(colourOf(0, property, [0, 0], g)).toBe(GREEN); // nothing lost
+      const fixed = { min: 0, max: 50, enabled: true };
+      expect(resolveColourScale(property, [10], g, fixed).ticks).toEqual([
+        50, 40, 30, 20, 10, 0,
+      ]);
+      expect(colourOf(10, property, [10], g, fixed)).toBe(GREEN);
+      expect(colourOf(50, property, [10], g, fixed)).toBe(RED);
+    },
+  );
+
+  it("jitter and loss: the limits for calls, whatever the worst spot is", () => {
+    const g = defaultGradient();
+    for (const worst of [0.05, 60]) {
+      const loss = (v: number) => colourOf(v, "packetLoss", [worst], g);
+      expect([0.05, 2].map(loss)).toEqual([GREEN, GREEN]);
+      expect([3.2, 10, 60].map(loss)).toEqual([RED, RED, RED]);
+      const jitter = (v: number) => colourOf(v, "jitterMs", [worst], g);
+      expect([1, 40].map(jitter)).toEqual([GREEN, GREEN]);
+      expect([57, 200].map(jitter)).toEqual([RED, RED]);
+    }
+  });
+
+  it("signal and noise ratio are unchanged", () => {
+    const g = defaultGradient();
+    expect(resolveColourScale("signalStrength", [30], g)).toEqual({
+      ticks: [0, 20, 40, 60, 80, 100],
+      gradient: g,
+    });
+    expect(resolveColourScale("snr", [30], g).ticks[5]).toBe(50);
+  });
+});
+
+describe("the maps of packet counts before 1.1", () => {
+  it("their saved scales are dropped, never read as percentages", () => {
+    const counts = { enabled: true, min: 0, max: 50 };
+    expect(
+      normalizeHeatmapRanges({
+        "udpDownload-lostPackets": counts,
+        "udpUpload-packetsReceived": counts,
+        "udpUpload-jitterMs": counts,
+      }),
+    ).toEqual({ "udpUpload-jitterMs": counts });
+  });
+
+  it("a lost packets scale ends at 100%", () => {
+    expect(isValidHeatmapRange({ min: 0, max: 5 }, "packetLoss")).toBe(true);
+    expect(isValidHeatmapRange({ min: 0, max: 101 }, "packetLoss")).toBe(false);
   });
 });

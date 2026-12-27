@@ -37,6 +37,23 @@ export async function readBody<T extends z.ZodType>(
   return { ok: true, data: parsed.data };
 }
 
+/** The body as text, or null (reading stops) if it is more than maxBytes. */
+export async function readTextUpTo(
+  request: Request,
+  maxBytes: number,
+): Promise<string | null> {
+  if (Number(request.headers.get("content-length")) > maxBytes) return null;
+  if (!request.body) return "";
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of request.body) {
+    size += chunk.byteLength;
+    if (size > maxBytes) return null;
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 /** Parse the query string with a (strict) schema; a 400 answer if it doesn't fit. */
 export function readQuery<T extends z.ZodType>(
   request: { nextUrl: URL },
