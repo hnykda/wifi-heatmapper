@@ -229,7 +229,6 @@ beforeAll(async () => {
       radiusDivider: 150,
       maxOpacity: 0.7,
       minOpacity: 0.2,
-      blur: 0.99,
       gradient: { 0: "red", 1: "green" },
       iperfCommands: { ...defaultIperfCommands },
       meta: {

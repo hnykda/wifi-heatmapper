@@ -533,7 +533,6 @@ export const surveyFileSchema = z.object({
   radiusDivider: finite.nullable().catch(null), // null: calculated
   maxOpacity: finite.catch(0.7),
   minOpacity: finite.catch(0.2),
-  blur: finite.catch(0.99),
   // label every measurement with the value its map shows
   showPointValues: z.boolean().catch(false),
   pointValueScale: z.int().min(40).max(160).catch(defaultPointValueScale),
@@ -692,7 +691,8 @@ export const settingsPatchSchema = z
     radiusDivider: finite.positive().nullable(),
     maxOpacity: finite.min(0).max(1),
     minOpacity: finite.min(0).max(1),
-    blur: finite.min(0),
+    /** Not a setting any more: accepted from older clients and ignored. */
+    blur: z.unknown().transform(() => undefined),
     showPointValues: z.boolean(),
     pointValueScale: z.int().min(40).max(160),
     pointValueOpacity: finite.min(0).max(1),

@@ -224,7 +224,7 @@ describe("reading survey files (lenient)", () => {
     expect(survey.radiusDivider).toBeNull();
     expect(survey.maxOpacity).toBe(0.7);
     expect(survey.minOpacity).toBe(0.2); // missing
-    expect(survey.blur).toBe(0.99);
+    expect(survey).not.toHaveProperty("blur"); // retired
     expect(survey.showPointValues).toBe(false); // missing
     expect(survey.pointValueScale).toBe(75);
     expect(survey.pointValueOpacity).toBe(0.5);
@@ -360,8 +360,17 @@ describe("request bodies (strict)", () => {
 
   it("SETTINGS_PATCH_KEYS lists what the patch schema accepts", () => {
     expect([...SETTINGS_PATCH_KEYS].sort()).toEqual(
-      Object.keys(settingsPatchSchema.shape).sort(),
+      Object.keys(settingsPatchSchema.shape)
+        .filter((key) => key !== "blur") // retired: accepted, ignored
+        .sort(),
     );
+  });
+
+  it("accepts and ignores the retired blur setting", () => {
+    const patch = settingsPatchSchema.parse({ blur: 0.5, maxOpacity: 0.4 });
+    const next = applySettingsPatch(defaultSurvey("a.png"), patch);
+    expect(next.maxOpacity).toBe(0.4);
+    expect(next).not.toHaveProperty("blur");
   });
 
   it("checks new points, point patches and deletions", () => {

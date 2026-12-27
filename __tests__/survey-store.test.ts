@@ -283,7 +283,6 @@ describe("survey-store", () => {
         radiusDivider: 120,
         maxOpacity: 0.5,
         minOpacity: 0.1,
-        blur: 0.5,
         gradient: { 0: "red", 1: "blue" },
         heatmapRanges: { signalStrength: { min: 10, max: 90, enabled: true } },
         dimensions: { width: 1000, height: 800 },
@@ -319,7 +318,6 @@ describe("survey-store", () => {
         radiusDivider: 120,
         maxOpacity: 0.5,
         minOpacity: 0.1,
-        blur: 0.5,
         gradient: { 0: "red", 1: "blue" },
         heatmapRanges: { signalStrength: { min: 10, max: 90, enabled: true } },
       });

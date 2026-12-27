@@ -115,7 +115,6 @@ export function defaultSurvey(floorPlan: string): SurveyDocument {
     radiusDivider: null,
     maxOpacity: 0.7,
     minOpacity: 0.2,
-    blur: 0.99,
     showPointValues: false,
     pointValueScale: defaultPointValueScale,
     pointValueOpacity: defaultPointValueOpacity,

@@ -452,7 +452,7 @@ export function splitColonDelimited(line: string) {
 
 /**
  * getCandidates(nmcliData) - pluck up the local SSIDs from nmcli output
- * @param - Object that contains output of system_profiler for Wifi
+ * @param - Output of `nmcli dev wifi list`
  * @returns WifiResults[] sorted by signalStrength
  */
 /**

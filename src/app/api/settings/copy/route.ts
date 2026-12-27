@@ -5,7 +5,7 @@
  * survey (as PATCH /api/settings does). parts (COPY_PARTS in survey-ops.ts):
  *   speed       - what to measure, the iperf3 server, test duration, commands
  *   apNames     - access point names
- *   heatmapLook - heat spot radius, opacity, blur, colours, fixed colour scales
+ *   heatmapLook - heat spot radius, opacity, colours, fixed colour scales
  * Points, the floor plan, its size and the sudo password are never copied.
  * 404 if the source has no survey; the target is created if it has none.
  */
