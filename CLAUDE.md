@@ -22,6 +22,8 @@ and draws heat maps on a floor plan. Runs on macOS, Windows, Linux (+Docker).
 - `src/components/GlobalSettings.tsx` holds the client's view of the current survey and sends those operations in order. Mutate through `updateSettings` / `surveyPointActions` only.
 - `src/components/layout/AppShell.tsx` is the header + tabs; the active tab is in the URL hash.
 - Floor plan images are served by `/api/media/[name]`, never from `/public`, so `next start` works.
+- PDF floor plans become PNGs in the browser (`src/lib/pdf-floorplan.ts`). pdf.js is served from `public/pdfjs` (not in git), which `next.config.mjs` fills via `scripts/copy-pdfjs.mjs`; never import `pdfjs-dist` from app code except as a type.
+- `src/lib/survey-transfer.ts` exports and imports a survey with its floor plan image in one JSON file; an import is untrusted and never overwrites anything.
 - `src/proxy.ts` (Next 16's name for middleware) refuses cross-site `/api` requests via `src/lib/request-guard.ts`.
 - `src/mcp/` is the optional MCP server for AI agents (`npm run mcp:build`, bundled with esbuild): a stdio client of the app's own HTTP API, never its files. User docs: `docs/guide/mcp.md`.
 - The standalone builds (Docker, `desktop/build-server.mjs`) use `next build --webpack`: Turbopack symlinks the external `koffi` package in a way the packaging can't ship. Dev and `npm run build` use Turbopack.

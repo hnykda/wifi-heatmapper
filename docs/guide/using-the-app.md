@@ -13,8 +13,8 @@ plan** (where the app opens), **Heat maps**, **Survey points** and
 The bar above every tab shows the survey you are working on:
 
 * **Floor plan** – the image you click on. Pick a saved one from the menu, or
-  **Upload your floor plan** (PNG, JPEG or WebP; a photo of a sketch works
-  fine). Each floor plan keeps its own survey in
+  **Upload your floor plan** (PNG, JPEG, WebP or PDF; a photo of a sketch
+  works fine). See [adding a floor plan](#adding-a-floor-plan). Each floor plan keeps its own survey in
   `data/surveys/<name>.json`. The app starts on "Demo flat.png", a demo
   plan with sample measurements; upload your own to start a real survey.
 * **Measuring** – **Signal only** or **Signal and speed** (with the speed test
@@ -35,6 +35,26 @@ again, and after a few spots it points you to the heat maps. It disappears
 once the survey has a dozen points. In the desktop app on macOS, **About
 WiFi Heatmapper** in the app menu opens the same About dialog.
 
+### Adding a floor plan
+
+* **Upload your floor plan** takes a PNG, JPEG or WebP image (up to 40 MB) or
+  a PDF (up to 100 MB).
+* **Paste** (Ctrl+V, ⌘V on a Mac) a screenshot or a copied file, or **drop**
+  a file, anywhere on the page. A pasted picture is named after the date and
+  time. This is off while a dialog is open or a measurement runs, and
+  pasting into a text field works as usual.
+* **A PDF** is turned into an image on your computer. If it has several
+  pages, you choose the one with the floor plan. A PDF with a password
+  can't be opened: save a copy without it, or take a screenshot.
+* **Import an exported survey**, in the floor plan menu, adds a floor plan
+  together with its points and settings, from the file **Export JSON** or
+  **Download** gives. You can drop that file on the page too. It never
+  replaces anything: if the name is taken, the import gets a number, such as
+  "Home 2.png".
+
+  Files exported before version 1.1 have no image in them. Add the floor
+  plan image first, under the name it had, then import the file.
+
 ## Settings
 
 ![Settings](../images/settings.png)
@@ -44,7 +64,8 @@ Settings has three parts: **Measurement**, **This survey**, and an
 are on the [Heat maps](#heat-maps) tab.
 
 * **Survey file** – where this floor plan's survey is saved, with
-  **Download** for a copy.
+  **Download** for a copy that has the floor plan image in it too. To open
+  it on another computer, [import it](#adding-a-floor-plan) there.
 * **Delete this floor plan** – removes the image and its survey, after
   asking.
 * **Settings from another survey** – **Copy settings from…** copies settings
@@ -312,8 +333,10 @@ wheel or a pinch, dragging, and **+** / **-** / **0**.
 Every measurement in the survey. Sort by any column, show more columns
 (signal in dBm, channel, Wi-Fi standard, coordinates, and more), filter,
 switch points off, delete a selection, or export everything: **Export CSV**
-for a spreadsheet, **Export JSON** for the whole survey (points and
-settings) exactly as the app saves it. The
+for a spreadsheet, **Export JSON** for the whole survey (points, settings
+and the floor plan image) in one file, which you can
+[import](#adding-a-floor-plan) again here or on another computer. The sudo
+password is never in it. The
 **Name** column shows each point's name (its id, such as `Point_3`, until
 you name it; the id column is under **Columns**); click it to rename the
 point, the same way as in its details. Each access point gets its own

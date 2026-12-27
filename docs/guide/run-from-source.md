@@ -82,7 +82,8 @@ name, add `-e WIFI_HEATMAPPER_ALLOWED_HOSTS=heatmap.example.com`.
 
 In `data/surveys/<floor plan name>.json` next to the app, one file per floor
 plan, plus the images in `data/media/`. Copy the `data` folder to back up or
-move a survey. Set `WIFI_HEATMAPPER_DATA_DIR` to keep it elsewhere.
+move everything; for one survey, use
+[export and import](using-the-app.md#adding-a-floor-plan). Set `WIFI_HEATMAPPER_DATA_DIR` to keep it elsewhere.
 
 ## Logs
 

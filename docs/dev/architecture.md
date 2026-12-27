@@ -182,6 +182,15 @@ and gives it to the server's memory (see [The sudo password](#the-sudo-password)
   _api/media/[name]/route.ts_: GET serves the image, DELETE removes it.
   Images are served through the API (not from _public/_) so uploads work
   with a production build.
+  A PDF never reaches the server: _lib/pdf-floorplan.ts_ draws the chosen
+  page to a PNG in the browser. pdf.js is loaded only then, from
+  _public/pdfjs_, which _scripts/copy-pdfjs.mjs_ fills from node_modules at
+  every dev start and build (called from _next.config.mjs_).
+
+* _api/surveys/[name]/export/route.ts_ and _api/surveys/import/route.ts_:
+  a survey with its floor plan image as one JSON file: the survey file plus
+  `exportVersion` and `floorplanImage` (base64). See
+  _lib/survey-transfer.ts_ for the checks an imported file goes through.
 
 * _api/settings/route.ts_: GET reads a survey (or lists them), PATCH
   changes settings, DELETE removes the file. POST replaces a whole survey;

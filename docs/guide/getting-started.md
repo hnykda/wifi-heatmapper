@@ -61,7 +61,8 @@ The app opens on the **Floor plan** tab with a demo flat and sample
 measurements, so you can look at the **Heat maps** tab before you measure
 anything.
 
-1. **Your floor plan.** Click **Upload your floor plan** at the top. A
+1. **Your floor plan.** Click **Upload your floor plan** at the top, or
+   paste or drop the file on the page. It can be an image or a PDF. A
    photo of a pencil sketch is fine; it does not need to be to scale (see the
    [FAQ](faq.md#how-do-i-make-a-floor-plan)). **Measuring** starts at
    **Signal only**; to measure speed too, [set up speed tests](throughput.md).
