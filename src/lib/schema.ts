@@ -815,6 +815,11 @@ export const startTaskSchema = z.strictObject({
   }),
 });
 
+/** POST /api/start-task?action=save-no-signal */
+export const saveNoSignalSchema = z.strictObject({
+  jobId: z.string().min(1),
+});
+
 /* ---------- usage counts (telemetry.ts) ---------- */
 
 /**
@@ -868,7 +873,7 @@ export const mockScenarioSchema = z.strictObject({
   /**
    * ok; needs-sudo: refused without a sudo password (and with one other
    * than `sudoPassword`, if set); wrong-sudo: every password is refused;
-   * not-connected: Wi-Fi is off; error: reading Wi-Fi fails (`wifiError`)
+   * not-connected: Wi-Fi is on but not connected; error: reading Wi-Fi fails (`wifiError`)
    */
   wifi: z
     .enum(["ok", "needs-sudo", "wrong-sudo", "not-connected", "error"])

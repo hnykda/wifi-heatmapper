@@ -78,3 +78,62 @@ test("measure again replaces a point's reading in place", async ({
   // measured without a scan this time
   expect(point.nearby).toBeUndefined();
 });
+
+test("a spot without a connection can be saved as no signal", async ({
+  page,
+  mock,
+}) => {
+  await mock.set({ wifi: "not-connected" });
+  const name = await uploadFloorplan(page);
+  await gotoTab(page, "floorplan");
+  await clickAt(page, 0.3, 0.4);
+  await phase(page, "error");
+  const save = page.getByTestId("measurement-save-no-signal");
+  await save.click();
+  await phase(page, "done");
+  await expect(page.getByTestId("measurement-panel")).toContainText(
+    "No signal",
+  );
+  const [point] = (await readSurvey(page, name, (s) => !!s.surveyPoints[0]))
+    .surveyPoints;
+  expect(point.wifiData).toMatchObject({ signalStrength: 0, rssi: 0 });
+  expect(point.iperfData.tcpDownload).toBeNull();
+
+  await clickAt(page, 0.3, 0.4);
+  const details = page.getByTestId("point-details");
+  await expect(details).toContainText("No signal");
+  await expect(details).not.toContainText("dBm");
+
+  // measured again with a connection, then again without one: same point
+  await mock.set({ wifi: "ok", signal: 60 });
+  await details.getByTestId("point-measure-again").click();
+  await expect(details).toContainText("60%");
+  await mock.set({ wifi: "not-connected" });
+  await details.getByTestId("point-measure-again").click();
+  await phase(page, "error");
+  await expect(details).toContainText("60%");
+  await save.click();
+  await expect(details).toContainText("No signal");
+  const survey = await readSurvey(page, name);
+  expect(survey.surveyPoints).toHaveLength(1);
+  expect(survey.surveyPoints[0].id).toBe(point.id);
+
+  await gotoTab(page, "points");
+  await expect(page.getByRole("cell", { name: "No signal" })).toBeVisible();
+});
+
+test("other failures don't offer to save no signal", async ({ page, mock }) => {
+  await uploadFloorplan(page);
+  await gotoTab(page, "floorplan");
+  const panel = page.getByTestId("measurement-panel");
+  for (const scenario of [
+    { wifi: "error", wifiError: "Wi-Fi is not connected" },
+    { wifi: "needs-sudo" },
+  ] as const) {
+    await mock.set(scenario);
+    await clickAt(page, 0.3, 0.4);
+    await phase(page, "error");
+    await expect(page.getByTestId("measurement-save-no-signal")).toHaveCount(0);
+    await panel.getByRole("button", { name: "Dismiss" }).click();
+  }
+});

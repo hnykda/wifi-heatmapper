@@ -16,10 +16,16 @@ import {
   rssiToPercentage,
   validNoise,
 } from "./utils";
+import { readFile } from "node:fs/promises";
 import isDocker from "is-docker";
 import isPodman from "is-podman";
 import { getLogger } from "./logger";
 import { recordWifiMethod, WIFI_METHOD } from "./diagnostics-state";
+import {
+  failedReading,
+  NotConnectedError,
+  WifiOffError,
+} from "./not-connected";
 const logger = getLogger("wifi-Linux");
 
 export class LinuxWifiActions implements WifiActions {
@@ -72,7 +78,7 @@ export class LinuxWifiActions implements WifiActions {
           await readConnectedWifiLink("");
           logger.info("  ✓ iw reads the connected link without sudo");
         } catch (error) {
-          reason = error instanceof Error ? error.message : String(error);
+          return failedReading(error);
         }
       }
 
@@ -153,7 +159,7 @@ export class LinuxWifiActions implements WifiActions {
       logger.trace("Final WiFi data:", parsed);
       response.SSIDs.push(parsed);
     } catch (err) {
-      response.reason = err instanceof Error ? err.message : String(err);
+      return failedReading(err);
     }
     return response;
   }
@@ -181,6 +187,22 @@ function hasIwConnection(output: string): boolean {
   return /^\s*Connected to\s+(?:[\da-f]{2}:){5}[\da-f]{2}\b/im.test(output);
 }
 
+/**
+ * Is the interface up, from /sys/class/net/<if>/flags (IFF_UP is bit 0)?
+ * Switching Wi-Fi off takes it down, and iw then says "Not connected." too.
+ */
+export const isInterfaceUp = (flags: string): boolean =>
+  (parseInt(flags, 16) & 1) === 1;
+
+async function isSwitchedOff(interfaceId: string): Promise<boolean> {
+  try {
+    const flags = await readFile(`/sys/class/net/${interfaceId}/flags`, "utf8");
+    return !isInterfaceUp(flags);
+  } catch {
+    return false; // unknown
+  }
+}
+
 async function readConnectedWifiLink(
   password: string,
 ): Promise<{ interfaceId: string; linkOutput: string }> {
@@ -191,6 +213,8 @@ async function readConnectedWifiLink(
       "No managed Wi-Fi interface found. Connect a Wi-Fi adapter and try again.",
     );
   let unreadable = false;
+  let unclear = false; // iw said something other than "Not connected."
+  const idle: string[] = [];
   for (const interfaceId of interfaces) {
     let linkOutput: string;
     try {
@@ -200,15 +224,21 @@ async function readConnectedWifiLink(
       continue;
     }
     if (hasIwConnection(linkOutput)) return { interfaceId, linkOutput };
+    if (/^\s*Not connected\b/im.test(linkOutput)) idle.push(interfaceId);
+    else unclear = true;
   }
   if (unreadable) {
     throw new Error(
       "Cannot read Wi-Fi link information. Check Wi-Fi permissions or set the sudo password, then try again.",
     );
   }
-  throw new Error(
-    "No connected Wi-Fi interface found. Connect to a Wi-Fi network and try again.",
-  );
+  const message =
+    "No connected Wi-Fi interface found. Connect to a Wi-Fi network and try again.";
+  if (unclear) throw new Error(message);
+  if ((await Promise.all(idle.map(isSwitchedOff))).every(Boolean)) {
+    throw new WifiOffError();
+  }
+  throw new NotConnectedError(message);
 }
 
 /** One way to run an iw command: as this user, or with sudo. */

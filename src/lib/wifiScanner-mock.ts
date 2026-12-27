@@ -23,6 +23,7 @@ import { getDefaultWifiResults, percentageToRssi } from "./utils";
 import { delay, showCommand, type CommandError } from "./server-utils";
 import { recordWifiMethod, WIFI_METHOD } from "./diagnostics-state";
 import { SUDO_PASSWORD_INVALID, sudoPasswordMissing } from "./sudo";
+import { failedReading, NotConnectedError } from "./not-connected";
 import type { MockScenario } from "./schema";
 import {
   mockDelayMs,
@@ -187,11 +188,7 @@ export class MockWifiActions implements WifiActions {
     await delay(mockDelayMs());
     const scenario = mockScenario();
     if (scenario.wifi === "not-connected") {
-      return {
-        SSIDs: [],
-        reason:
-          "Wi-Fi is not connected. Connect to a Wi-Fi network and try again.",
-      };
+      return failedReading(new NotConnectedError());
     }
     if (scenario.wifi === "error") {
       return {

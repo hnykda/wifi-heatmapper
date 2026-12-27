@@ -28,6 +28,7 @@ import { addPoint, replaceReading, type PointReading } from "./survey-ops";
 import { recordMeasurement } from "./diagnostics-state";
 import { measuresSpeed } from "./measurement-mode";
 import { reportMeasurement } from "./telemetry";
+import { getDefaultIperfResults, getDefaultWifiResults } from "./utils";
 import { getLogger } from "./logger";
 
 const logger = getLogger("measurement-job");
@@ -58,6 +59,8 @@ interface Job {
   pointId?: string;
   warning?: string;
   error?: string;
+  /** failed because Wi-Fi is not connected: saveNoSignal() may save it */
+  notConnected?: boolean;
   abortController: AbortController;
   /** resolves when the measurement code has returned (after a cancel too) */
   settled: Promise<void>;
@@ -95,6 +98,7 @@ function snapshot(job: Job): MeasurementJobStatus {
     ...(job.pointId ? { pointId: job.pointId } : {}),
     ...(job.warning ? { warning: job.warning } : {}),
     ...(job.error ? { error: job.error } : {}),
+    ...(job.notConnected ? { notConnected: true } : {}),
   };
 }
 
@@ -251,7 +255,7 @@ export function stopMeasurement(id?: string): boolean {
 function finish(
   job: Job,
   state: "done" | "error" | "cancelled",
-  details: { pointId?: string; warning?: string; error?: string } = {},
+  details: Pick<Job, "pointId" | "warning" | "error" | "notConnected"> = {},
   fields = job.progress?.fields,
 ) {
   if (isFinished(job.state)) return; // e.g. cancelled while it was ending
@@ -275,6 +279,7 @@ function finish(
     ...(fields ? { fields } : {}),
     ...(details.warning ? { warning: details.warning } : {}),
     ...(details.pointId ? { pointId: details.pointId } : {}),
+    ...(details.notConnected ? { notConnected: true } : {}),
   });
 }
 
@@ -313,10 +318,19 @@ async function savePoint(
 async function run(job: Job, settings: PartialHeatmapSettings, runner: Runner) {
   const { signal } = job.abortController;
   const speedTests = measuresSpeed(settings);
-  const fail = (error: string, fields?: MeasureResult["fields"]) => {
+  const fail = (
+    error: string,
+    fields?: MeasureResult["fields"],
+    notConnected?: boolean,
+  ) => {
     if (isFinished(job.state)) return;
     recordMeasurement({ ok: false, speedTests, error });
-    finish(job, "error", { error }, fields);
+    finish(
+      job,
+      "error",
+      { error, ...(notConnected ? { notConnected } : {}) },
+      fields,
+    );
   };
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -349,7 +363,7 @@ async function run(job: Job, settings: PartialHeatmapSettings, runner: Runner) {
     return;
   }
   const { wifiData, iperfData, nearby, status, warning, fields } = result;
-  if (status) return fail(status, fields);
+  if (status) return fail(status, fields, result.notConnected);
   if (!wifiData || !iperfData) {
     return fail("The measurement returned no data.", fields);
   }
@@ -378,6 +392,40 @@ async function run(job: Job, settings: PartialHeatmapSettings, runner: Runner) {
   });
   reportMeasurement({ speedTests }); // if on; background
   finish(job, "done", { pointId, ...(warning ? { warning } : {}) }, fields);
+}
+
+/**
+ * Save the spot of a job that failed because Wi-Fi is not connected, as a
+ * point without signal: 0%, no RSSI (0, "no reading" everywhere) and no
+ * speed tests. A job that was measuring a point again replaces its reading.
+ * Returns null if this job can't be saved so; throws if saving fails.
+ */
+export async function saveNoSignal(
+  id: string,
+): Promise<MeasurementJobStatus | null> {
+  const job = hub().jobs.get(id);
+  if (!job || job.state !== "error" || !job.notConnected) return null;
+  job.state = "saving"; // so a second request can't save it twice
+  let pointId: string;
+  try {
+    pointId = await savePoint(job, {
+      wifiData: getDefaultWifiResults(),
+      iperfData: getDefaultIperfResults(),
+    });
+  } catch (err) {
+    job.state = "error";
+    throw err;
+  }
+  delete job.error;
+  delete job.notConnected;
+  job.progress = {
+    type: "update",
+    header: "Saving",
+    status: "Signal strength: No signal",
+    fields: { strength: "No signal", tcp: "Off", udp: "Off", mode: "signal" },
+  };
+  finish(job, "done", { pointId });
+  return snapshot(job);
 }
 
 /**

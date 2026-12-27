@@ -25,6 +25,8 @@ interface MeasurementPanelProps {
   measureSpeed?: boolean;
   /** Measure the same spot again with this sudo password. */
   onRetryWithPassword?: (password: string) => void;
+  /** Save the spot as no signal; set only when Wi-Fi is not connected. */
+  onSaveNoSignal?: () => void;
 }
 
 const DONE_AUTOCLOSE_MS = 2500;
@@ -44,6 +46,7 @@ export default function MeasurementPanel({
   onCancel,
   measureSpeed = false,
   onRetryWithPassword,
+  onSaveNoSignal,
 }: MeasurementPanelProps) {
   const [password, setPassword] = useState("");
   const fields = shown ?? NO_FIELDS;
@@ -150,6 +153,21 @@ export default function MeasurementPanel({
       ) : phase === "error" || phase === "cancelled" ? (
         <div className="px-4 py-3 text-sm">
           <p className="whitespace-pre-line">{message}</p>
+          {phase === "error" && onSaveNoSignal && (
+            <div className="mt-3 space-y-2">
+              <p className="text-muted-foreground">
+                No usable Wi-Fi at this spot? Save it, so the map shows it.
+              </p>
+              <Button
+                size="sm"
+                variant="brand"
+                onClick={onSaveNoSignal}
+                data-testid="measurement-save-no-signal"
+              >
+                Save as no signal
+              </Button>
+            </div>
+          )}
           {phase === "error" && (
             <button
               type="button"

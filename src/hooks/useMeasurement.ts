@@ -42,6 +42,7 @@ export interface MeasurementView {
   fields: MeasurementFields | null;
   warning: string;
   message: string; // why it failed or was cancelled
+  notConnected: boolean; // failed: Wi-Fi is not connected here
 }
 
 const POLL_INTERVAL_MS = 1500;
@@ -55,6 +56,7 @@ const IDLE: MeasurementView = {
   fields: null,
   warning: "",
   message: "",
+  notConnected: false,
 };
 
 /** Stop one job; never another tab's next one. */
@@ -109,6 +111,26 @@ async function requestStart(
   }
 }
 
+/** Ask the server to save a failed job's spot as no signal. Never rejects. */
+async function requestNoSignal(
+  jobId: string,
+): Promise<{ job: MeasurementJobStatus } | { error: string }> {
+  try {
+    const res = await fetch("/api/start-task?action=save-no-signal", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jobId }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || !body?.job) {
+      return { error: body?.error ?? `The server answered ${res.status}.` };
+    }
+    return { job: body.job };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 const isActive = (phase: MeasurementPhase) =>
   phase === "connecting" || phase === "running";
 
@@ -134,7 +156,10 @@ export function useMeasurement(
   const apply = useCallback((event: MeasurementEvent) => {
     const current = viewRef.current;
     if (!current.job || event.jobId !== current.job.id) return;
-    if (!isActive(current.phase)) return; // finished, cancelled here
+    // finished or cancelled here; a failed one may still be saved, as no
+    // signal (perhaps in another tab)
+    const savedAfterAll = current.phase === "error" && event.state === "done";
+    if (!isActive(current.phase) && !savedAfterAll) return;
     const next: MeasurementView = {
       ...current,
       phase: "running",
@@ -150,6 +175,7 @@ export function useMeasurement(
             ? "cancelled"
             : "error";
       next.message = next.phase === "done" ? "" : event.status;
+      next.notConnected = event.notConnected === true;
     }
     viewRef.current = next;
     setView(next);
@@ -322,10 +348,37 @@ export function useMeasurement(
     if (current.job?.id) await stopJob(current.job.id);
   };
 
+  /** The job failed because Wi-Fi is not connected: save the spot so. */
+  const saveNoSignal = async () => {
+    const id = viewRef.current.job?.id;
+    if (!id || !viewRef.current.notConnected) return;
+    const answer = await requestNoSignal(id);
+    const current = viewRef.current;
+    if (current.job?.id !== id || current.phase !== "error") return;
+    if ("job" in answer) {
+      if (answer.job.progress) apply(answer.job.progress);
+      return;
+    }
+    const next: MeasurementView = {
+      ...current,
+      message: answer.error,
+      notConnected: false,
+    };
+    viewRef.current = next;
+    setView(next);
+  };
+
   const dismiss = () => {
     viewRef.current = IDLE;
     setView(IDLE);
   };
 
-  return { ...view, measuring: isActive(view.phase), start, cancel, dismiss };
+  return {
+    ...view,
+    measuring: isActive(view.phase),
+    start,
+    cancel,
+    saveNoSignal,
+    dismiss,
+  };
 }

@@ -87,7 +87,8 @@ export interface PointRecord {
   bssid: string;
   apName: string | null;
   signalPercent: number;
-  rssiDbm: number;
+  /** null at a spot saved as "no signal" (signalPercent 0) */
+  rssiDbm: number | null;
   /** dBm, or null where the platform reports no noise (Windows) */
   noiseDbm: number | null;
   /** RSSI minus noise, in dB */
@@ -115,6 +116,10 @@ export interface PointRecord {
   /** the scan itself, strongest first; only with includeScans */
   scan?: ScanEntry[];
 }
+
+/** A spot the person saved as "no signal" (isNoSignal in lib/utils.ts). */
+export const isNoSignalRecord = (p: PointRecord): boolean =>
+  p.signalPercent === 0 && p.rssiDbm === null;
 
 function describeTest(
   test: IperfTestProperty | null | undefined,
@@ -202,7 +207,7 @@ export function describePoint(
     bssid: w.bssid ?? "",
     apName: apNameFor(w.bssid, apMapping) ?? null,
     signalPercent: w.signalStrength,
-    rssiDbm: w.rssi,
+    rssiDbm: known(w.rssi),
     noiseDbm: validNoise(w.noise),
     snrDb: snrOf(w),
     channel: known(w.channel),
@@ -377,6 +382,7 @@ export function summarizeSurvey(
 
   const byBssid = new Map<string, PointRecord[]>();
   for (const p of enabled) {
+    if (isNoSignalRecord(p)) continue; // no access point there
     const key = p.bssid || "(unknown)";
     byBssid.set(key, [...(byBssid.get(key) ?? []), p]);
   }

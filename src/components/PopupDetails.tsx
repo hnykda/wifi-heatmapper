@@ -6,7 +6,7 @@ import {
   IperfTestProperty,
   SurveyPointActions,
 } from "@/lib/types";
-import { formatMacAddress, snrOf, validNoise } from "@/lib/utils";
+import { formatMacAddress, isNoSignal, snrOf, validNoise } from "@/lib/utils";
 import { withMarkerNames } from "@/lib/access-points";
 import { apHues, apKeyFor, apNameFor } from "@/lib/apName";
 import { ApChip } from "./ApChip";
@@ -59,7 +59,12 @@ const PopupDetails: React.FC<PopupDetailsProps> = ({
   const hasIperf = hasSpeedData(point);
 
   const rows: [string, React.ReactNode][] = [
-    ["Signal", `${wifi.signalStrength}% (${wifi.rssi} dBm)`],
+    [
+      "Signal",
+      isNoSignal(wifi)
+        ? "No signal"
+        : `${wifi.signalStrength}% (${wifi.rssi} dBm)`,
+    ],
     ["Noise", noise === null ? "—" : `${noise} dBm`],
     ["Signal-to-noise", snr === null ? "—" : `${snr} dB`],
     ["Network", wifi.ssid || "not available"],

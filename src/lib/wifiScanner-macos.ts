@@ -25,6 +25,11 @@ import { getLogger } from "./logger";
 import { recordWifiMethod, WIFI_METHOD } from "./diagnostics-state";
 import { findMacosHelper, runMacosHelper } from "./macos-helper";
 import { parseHelperInfo, parseHelperScan } from "./macos-helper-parse";
+import {
+  failedReading,
+  NotConnectedError,
+  WifiOffError,
+} from "./not-connected";
 const logger = getLogger("wifi-macOS");
 
 /** Logged once per server run when SSID/BSSID are hidden. */
@@ -236,8 +241,9 @@ export class MacOSWifiActions implements WifiActions {
       try {
         const info = parseHelperInfo(await runMacosHelper("info"));
         if (!info.associated) {
-          response.reason = "Wi-Fi is off or not connected to a network.";
-          return response;
+          return failedReading(
+            info.powerOn ? new NotConnectedError() : new WifiOffError(),
+          );
         }
         response.SSIDs.push(info.wifi);
         recordWifiMethod(WIFI_METHOD.macosHelper);
@@ -265,7 +271,7 @@ export class MacOSWifiActions implements WifiActions {
       }
       response.SSIDs.push(netInfo);
     } catch (err) {
-      response.reason = `Can't getWifi: ${err}`;
+      return failedReading(err, "Can't getWifi: ");
     }
     return response;
   }
@@ -290,6 +296,8 @@ async function getWdutilResults(
     "wdutil",
     "info",
   ]);
+  const unavailable = wdutilNoConnection(wdutilOutput.stdout);
+  if (unavailable) throw unavailable;
   // parse that command into wdutilNetworkInfo
   const wdutilNetworkInfo = parseWdutilOutput(wdutilOutput.stdout);
   // logger.trace("WDUTIL output:", wdutilNetworkInfo);
@@ -538,6 +546,21 @@ export const parseChannel = (channelString: string): number[] => {
     : channelToBand(channel);
   return [band, channel, channelWidth];
 };
+
+/**
+ * wdutilNoConnection - why `wdutil info` has no reading: Wi-Fi is switched
+ * off, or on without a connection (no BSSID and an RSSI of 0; macOS shows
+ * "<redacted>", not "None", for one it hides). Null if there is one.
+ */
+export function wdutilNoConnection(output: string): Error | null {
+  const wifi = (output.split("WIFI")[1] ?? "").split("BLUETOOTH")[0];
+  const value = (key: string) =>
+    wifi.match(new RegExp(`^\\s*${key}[ \\t]*:(.*)$`, "m"))?.[1].trim();
+  if (value("Power")?.startsWith("Off")) return new WifiOffError();
+  return value("BSSID") === "None" && value("RSSI") === "0 dBm"
+    ? new NotConnectedError()
+    : null;
+}
 
 /**
  * parseWdutilOutput - parses the output from `wdutil` into a WifiNetwork object

@@ -22,6 +22,7 @@ import {
   getDefaultWifiResults,
   getDefaultIperfResults,
   iperfTestResult,
+  isNoSignal,
   percentageToRssi,
 } from "@/lib/utils";
 import { AccessPoint, Gradient, SurveyPoint } from "@/lib/types";
@@ -123,7 +124,7 @@ function drawPoint(
   }
 
   // label
-  const text = `${wifi.signalStrength}%`;
+  const text = isNoSignal(wifi) ? "No signal" : `${wifi.signalStrength}%`;
   ctx.font = `600 ${font}px ui-sans-serif, system-ui, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
@@ -791,6 +792,9 @@ export default function ClickableFloorplan() {
           onCancel={measurement.cancel}
           measureSpeed={settings.measureSpeed}
           onRetryWithPassword={retryWithPassword}
+          onSaveNoSignal={
+            measurement.notConnected ? measurement.saveNoSignal : undefined
+          }
         />
       )}
     </div>

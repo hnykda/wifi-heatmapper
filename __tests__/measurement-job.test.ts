@@ -13,6 +13,7 @@ import {
   getJob,
   resetMeasurementJobs,
   Runner,
+  saveNoSignal,
   startMeasurement,
   stopMeasurement,
   subscribe,
@@ -323,6 +324,80 @@ describe("measurement job", () => {
         state: "error",
         error: expect.stringContaining("was deleted"),
       });
+      expect((await store.read("plan.png"))!.surveyPoints).toEqual([]);
+    });
+  });
+
+  describe("save as no signal", () => {
+    const failing =
+      (notConnected?: boolean): Runner =>
+      async () => ({
+        wifiData: null,
+        iperfData: null,
+        status: "Wi-Fi is not connected.",
+        ...(notConnected ? { notConnected } : {}),
+      });
+    const failed = async (runner: Runner, pointId?: string) => {
+      const started = await startMeasurement(
+        { survey: "plan.png", x: 7, y: 8, pointId, settings },
+        runner,
+      );
+      const id = started.ok ? started.job.id : "";
+      await until(finished(id));
+      return id;
+    };
+
+    it("saves the spot once, with 0%, no RSSI and no speed", async () => {
+      const id = await failed(failing(true));
+      expect(getJob(id)).toMatchObject({ state: "error", notConnected: true });
+      expect(events.at(-1)).toMatchObject({ type: "done", notConnected: true });
+      expect(await store.read("plan.png")).toBeNull(); // only when asked
+
+      const answers = await Promise.all([saveNoSignal(id), saveNoSignal(id)]);
+      expect(answers[0]).toMatchObject({ state: "done", pointId: "Point_1" });
+      expect(answers[1]).toBeNull();
+      expect(answers[0]?.error).toBeUndefined();
+      expect(events.at(-1)).toMatchObject({
+        type: "done",
+        state: "done",
+        pointId: "Point_1",
+        fields: { strength: "No signal" },
+      });
+      const { surveyPoints } = (await store.read("plan.png"))!;
+      expect(surveyPoints).toHaveLength(1);
+      expect(surveyPoints[0]).toMatchObject({
+        x: 7,
+        y: 8,
+        isEnabled: true,
+        wifiData: { signalStrength: 0, rssi: 0, bssid: "" },
+        iperfData: getDefaultIperfResults(),
+      });
+    });
+
+    it("is refused for any other failure, a saved job and an unknown one", async () => {
+      const id = await failed(failing());
+      expect(getJob(id)?.notConnected).toBeUndefined();
+      expect(await saveNoSignal(id)).toBeNull();
+      const saved = await failed(async () => measured());
+      expect(await saveNoSignal(saved)).toBeNull();
+      expect(await saveNoSignal("nope")).toBeNull();
+      expect((await store.read("plan.png"))!.surveyPoints).toHaveLength(1);
+    });
+
+    it("updates the point that was being measured again", async () => {
+      await failed(async () => ({ ...measured(70), nearby: [] }));
+      const id = await failed(failing(true), "Point_1");
+      expect(await saveNoSignal(id)).toMatchObject({ pointId: "Point_1" });
+      const { surveyPoints } = (await store.read("plan.png"))!;
+      expect(surveyPoints).toHaveLength(1);
+      expect(surveyPoints[0].wifiData.signalStrength).toBe(0);
+      expect(surveyPoints[0].nearby).toBeUndefined();
+
+      // deleted meanwhile: an error, and nothing is added
+      const late = await failed(failing(true), "Point_1");
+      await store.mutate("plan.png", (s) => deletePoints(s, ["Point_1"]));
+      await expect(saveNoSignal(late)).rejects.toThrow(/was deleted/);
+      expect(getJob(late)?.state).toBe("error");
       expect((await store.read("plan.png"))!.surveyPoints).toEqual([]);
     });
   });

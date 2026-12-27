@@ -164,6 +164,15 @@ reading replaces the old one; the point keeps its name, its place and
 whether it is used in the heat maps. If you cancel or the measurement
 fails, the old reading stays.
 
+**No Wi-Fi at a spot?** When your computer is not connected there, the
+measurement can't read a signal. If that is because the Wi-Fi doesn't reach
+the spot, click **Save as no signal** in the panel: the point is saved with
+0% and no speed, shows as "No signal", and the heat map covers the gap. The
+button appears only when Wi-Fi is on but not connected, not when the
+reading failed for another reason, such as a missing permission or Wi-Fi
+being switched off. Check that your computer would normally join the
+network by itself, or a spot with good signal could be saved as a dead one.
+
 **Mark your access points.** Click **Add access point**, then click
 where the router or mesh node is. A dark square with an icon marks it,
 here and on every heat map, so you can compare where the access points
@@ -198,7 +207,7 @@ measure the spots around it again.
 On Linux, measurements use the first connected managed Wi-Fi interface,
 ignoring monitor, AP and P2P devices. If the link is disconnected or its
 signal information is incomplete, the measurement reports an error instead
-of saving an empty reading.
+of saving an empty reading. A disconnected link can be saved as no signal.
 
 **Zoom and pan.** The plan first shows whole, fitted to the window's
 width and height, so a tall plan doesn't run off the screen. To look
@@ -327,4 +336,5 @@ colour in the **Access point** column and in a point's details, so points
 on the same access point are easy to spot. The CSV has it in the `label` column. The
 download and upload columns appear once a point has a speed reading.
 A test that did not run shows as "—" (an empty cell in the CSV); a test
-that ran and got nothing through shows as 0, a real dead spot.
+that ran and got nothing through shows as 0, a real dead spot. A spot saved
+as no signal has 0 percent and an empty dBm cell in the CSV.

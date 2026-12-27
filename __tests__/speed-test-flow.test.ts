@@ -304,6 +304,36 @@ describe("signal and speed", () => {
   });
 });
 
+describe("not connected to Wi-Fi", () => {
+  const gone = { SSIDs: [], reason: "No network.", notConnected: true };
+
+  test("is passed on from the preflight and from a reading", async () => {
+    scanner.preflightSettings.mockResolvedValueOnce(gone);
+    expect(await runSurveyTests(base)).toMatchObject({
+      status: "No network.",
+      notConnected: true,
+    });
+    // lost half way
+    scanner.getWifi
+      .mockResolvedValueOnce({ SSIDs: [wifi], reason: "" })
+      .mockResolvedValueOnce(gone);
+    expect(await runSurveyTests(base)).toMatchObject({
+      status: "No network.",
+      notConnected: true,
+    });
+  });
+
+  test("any other failure is not, whatever its message says", async () => {
+    scanner.getWifi.mockResolvedValue({
+      SSIDs: [],
+      reason: "Wi-Fi is not connected",
+    });
+    const result = await runSurveyTests(base);
+    expect(result.status).toBe("Wi-Fi is not connected");
+    expect(result.notConnected).toBeUndefined();
+  });
+});
+
 const inRange: WifiResults[] = [
   { ...wifi, currentSSID: true },
   { ...wifi, bssid: "021122334456", channel: 6, band: 2.4, signalStrength: 80 },

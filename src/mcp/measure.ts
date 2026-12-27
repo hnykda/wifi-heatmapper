@@ -27,6 +27,7 @@ import type {
 import {
   describePoint,
   describeScanEntry,
+  isNoSignalRecord,
   namesOf,
   type PointRecord,
 } from "./survey";
@@ -150,6 +151,7 @@ const mbps = (t: { mbps: number } | null) => (t ? `${t.mbps} Mbps` : null);
 
 /** One sentence about a point, for the person. */
 export function plainResult(point: PointRecord): string {
+  if (isNoSignalRecord(point)) return "No signal: Wi-Fi was not connected.";
   const where = point.apName || point.ssid || "the network";
   const parts = [
     `Signal ${point.signalPercent}% (${point.rssiDbm} dBm) from ${where}` +

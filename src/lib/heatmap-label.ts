@@ -8,6 +8,10 @@ export function pointValueText(
   property: HeatmapProperty,
   asPercentage: boolean,
 ): string {
+  // 0% is nothing heard (or -100 dBm and below), not a dBm reading
+  if (metric === "signalStrength" && !asPercentage && value <= 0) {
+    return "No signal";
+  }
   const shown =
     metric === "signalStrength" && !asPercentage
       ? percentageToRssi(value)

@@ -5,6 +5,8 @@
  *        pointId that point is measured again: its reading is replaced
  * - POST action=stop   { jobId? } -> { stopped }; stops that job (or the
  *        running one) at once, killing a running iperf3
+ * - POST action=save-no-signal { jobId } -> { job }; saves the spot of a
+ *        job that failed because Wi-Fi is not connected (409 for others)
  * - GET  action=status&id=<jobId> -> the job (404 if unknown);
  *        without id: { job } for the running job, or { job: null }
  * When a job finishes, the server has saved the point; the "done" event
@@ -15,11 +17,12 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   currentJob,
   getJob,
+  saveNoSignal,
   startMeasurement,
   stopMeasurement,
 } from "@/lib/measurement-job";
-import { jsonError, readBody } from "@/lib/api-helpers";
-import { startTaskSchema } from "@/lib/schema";
+import { jsonError, readBody, storeErrorResponse } from "@/lib/api-helpers";
+import { saveNoSignalSchema, startTaskSchema } from "@/lib/schema";
 import { getLogger } from "@/lib/logger";
 import { sudoPasswordFor } from "@/lib/sudo-session";
 const logger = getLogger("start-task");
@@ -83,6 +86,19 @@ export async function POST(req: NextRequest) {
     const jobId =
       typeof body?.jobId === "string" && body.jobId ? body.jobId : undefined;
     return NextResponse.json({ stopped: stopMeasurement(jobId) });
+  }
+
+  if (action === "save-no-signal") {
+    const body = await readBody(req, saveNoSignalSchema);
+    if (!body.ok) return body.response;
+    try {
+      const job = await saveNoSignal(body.data.jobId);
+      return job
+        ? NextResponse.json({ job })
+        : jsonError(409, "This spot can't be saved as no signal any more.");
+    } catch (err) {
+      return storeErrorResponse(err, "The point could not be saved");
+    }
   }
 
   logger.debug(`Unexpected action received: ${action}`);
