@@ -34,6 +34,7 @@ import {
   deletePoints,
   keepUnchanged,
   SETTINGS_PATCH_KEYS,
+  setComparison,
   updatePoint,
 } from "../lib/survey-ops";
 
@@ -96,6 +97,7 @@ type Op = { name: string } & (
   | { kind: "add"; point: NewSurveyPoint }
   | { kind: "update"; id: string; patch: SurveyPointPatch }
   | { kind: "delete"; ids: string[] }
+  | { kind: "compare"; on: boolean }
   | { kind: "copy"; from: string; parts: CopyPart[] }
 );
 
@@ -110,6 +112,8 @@ function applyLocally(survey: SurveyDocument, op: Op): SurveyDocument {
       return updatePoint(survey, op.id, op.patch) ?? survey;
     case "delete":
       return deletePoints(survey, op.ids);
+    case "compare":
+      return setComparison(survey, op.on);
     case "load":
     case "copy": // the source is on the server: shows once it answers
       return survey;
@@ -145,6 +149,8 @@ async function sendChange(
       return api.updatePoint(op.name, op.id, op.patch);
     case "delete":
       return api.deletePoints(op.name, op.ids);
+    case "compare":
+      return api.setComparison(op.name, op.on);
     case "copy":
       return api.copySettings(op.from, op.name, op.parts);
   }
@@ -428,6 +434,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         name: nameRef.current,
         ids: points.map((point) => point.id),
       });
+    },
+
+    compare: (on: boolean) => {
+      sendNow({ kind: "compare", name: nameRef.current, on });
     },
   };
 

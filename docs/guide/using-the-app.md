@@ -372,6 +372,27 @@ a caption with the floor plan name, point count and date. An enlarged map
 zooms and pans like the floor plan: the buttons in its corner, Ctrl (⌘) +
 wheel or a pinch, dragging, and **+** / **-** / **0**.
 
+### Before and after
+
+Find out whether moving a router, adding an access point or changing a setting
+helped:
+
+1. On the **Heat maps** tab, click **Keep as before**. The app keeps every
+   point's reading.
+2. Make your change.
+3. On the **Floor plan** tab, stand at each point again, click its dot and
+   choose **Measure again**. You don't have to do them all.
+
+The **Heat maps** tab then shows each map twice, before and after, in the same
+colours, and says at how many points the signal and download speed got better
+or worse. Readings always differ a little, so a change only counts from 10%
+of signal (6 dB), or a quarter of the speed and at least 5 Mbps. Points you
+have not measured again look the same on both maps and are left out of the
+count.
+
+**End comparison** removes the earlier readings and keeps the current ones.
+To compare with a later change, end it and keep the readings again.
+
 ## Survey points
 
 ![Survey points](../images/points.png)

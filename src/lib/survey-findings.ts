@@ -82,7 +82,7 @@ export function heldFarAccessPoint(
 }
 
 /** "WC, Hall, Bedroom", or "WC, Hall, ... and 5 more". */
-function names(points: SurveyPoint[]): string {
+export function pointNames(points: SurveyPoint[]): string {
   const shown = points.slice(0, MAX_NAMES).map(pointName).join(", ");
   const more = points.length - MAX_NAMES;
   return more > 0 ? `${shown} and ${more} more` : shown;
@@ -113,7 +113,7 @@ export function surveyFindings(
     findings.push({
       kind,
       pointIds: found.map((p) => p.id),
-      text: `${text(spots, found.length === 1)}: ${names(found)}.`,
+      text: `${text(spots, found.length === 1)}: ${pointNames(found)}.`,
     });
   };
 

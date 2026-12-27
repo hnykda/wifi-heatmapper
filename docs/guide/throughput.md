@@ -108,11 +108,13 @@ come from.
 
 ## Comparing before and after
 
-All maps except retransmits use the same colours in every survey, so before
-and after compare as they are. For a finer comparison, or for retransmits,
-use **Colour scales** on the **Heat maps** tab to fix the lower and upper
-value of each map, for example download speed 0–500 Mbps and fixed-rate
-upload jitter 0–20 ms. Use the same ranges in your before and after surveys
-(say, before and after adding a mesh node) and the colours mean the same
-numbers. Ranges are saved with each survey and used in downloaded maps. See
-[heat maps](using-the-app.md#heat-maps) for units and details.
+To see whether a change helped, such as moving the router or adding a mesh
+node, use [before and after](using-the-app.md#before-and-after) on the **Heat
+maps** tab. It compares the same points, in words and as a pair of maps.
+
+All maps except retransmits use the same colours in every survey, so two
+separate surveys compare as they are too. For a finer comparison, or for
+retransmits, use **Colour scales** on the **Heat maps** tab to fix the lower
+and upper value of each map to the same range in both, for example download
+speed 0–500 Mbps. Ranges are saved with each survey and used in downloaded
+maps. See [heat maps](using-the-app.md#heat-maps) for units and details.

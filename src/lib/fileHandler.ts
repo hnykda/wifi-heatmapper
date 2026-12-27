@@ -10,6 +10,7 @@
  *   POST   /api/settings/copy?from=&to=   copy settings from another survey
  *   POST   /api/surveys/<name>/points     add a point
  *   PATCH  /api/surveys/<name>/points/<id> change a point
+ *   POST, DELETE /api/surveys/<name>/comparison keep, forget "before" readings
  *   DELETE /api/surveys/<name>/points     delete points
  *   PUT    /api/sudo-password             the sudo password, held in the
  *                                         server's memory (sudo-session.ts)
@@ -143,6 +144,16 @@ export function updatePoint(
   return call(`${pointsUrl(name)}/${encodeURIComponent(id)}`, {
     method: "PATCH",
     body: JSON.stringify(patch),
+  });
+}
+
+/** Keep all readings as "before", or forget those kept. */
+export function setComparison(
+  name: string,
+  on: boolean,
+): Promise<SurveyDocument> {
+  return call(`/api/surveys/${encodeURIComponent(name)}/comparison`, {
+    method: on ? "POST" : "DELETE",
   });
 }
 

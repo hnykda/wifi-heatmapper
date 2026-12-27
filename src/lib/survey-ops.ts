@@ -197,6 +197,25 @@ export function replaceReading<T extends SurveyDocument>(
   };
 }
 
+/**
+ * Keep every point's reading as its `before`, to compare with once it is
+ * measured again (comparison.ts), or forget them. The scan is not kept: it
+ * is large, and the comparison doesn't use it.
+ */
+export function setComparison<T extends SurveyDocument>(
+  survey: T,
+  on: boolean,
+): T {
+  return {
+    ...survey,
+    surveyPoints: survey.surveyPoints.map(({ before: _old, ...point }) => {
+      if (!on) return point;
+      const { wifiData, iperfData, timestamp } = point;
+      return { ...point, before: { wifiData, iperfData, timestamp } };
+    }),
+  };
+}
+
 /** Remove points by id; unknown ids are ignored. */
 export function deletePoints<T extends SurveyDocument>(
   survey: T,

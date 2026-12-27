@@ -51,6 +51,8 @@ import {
   useHeatmapChoices,
 } from "@/lib/heatmap-choices";
 import { SurveyFindings } from "./SurveyFindings";
+import { ComparisonResult, StartComparison } from "./Comparison";
+import { asBefore, isMeasuredAgain } from "@/lib/comparison";
 import HeatmapImage from "./HeatmapImage";
 import HeatmapModal from "./HeatmapModal";
 import { hasSpeedData } from "@/lib/measurement-mode";
@@ -145,7 +147,13 @@ type WantedMap = {
   title: string;
   /** a scanned map: the access points (BSSIDs) it takes the strongest of */
   include?: Set<string>;
+  /** while comparing: the map of the earlier readings, or of the new ones */
+  when?: "before" | "after";
 };
+
+/** "Before: signal strength" while comparing, else the title alone. */
+const withWhen = (title: string, when: WantedMap["when"]) =>
+  when ? `${when === "before" ? "Before" : "After"}: ${title}` : title;
 
 const scanSplits: { value: ScanSplit; label: string }[] = [
   { value: "best", label: "Best signal" },
@@ -215,6 +223,13 @@ export function Heatmaps() {
     () => points.filter((p) => p.isEnabled),
     [points],
   );
+  // The same points with the readings kept to compare with (comparison.ts).
+  // Their maps appear once a point has been measured again.
+  const comparing = enabledPoints.some(isMeasuredAgain);
+  const pointsBefore = useMemo(
+    () => enabledPoints.map(asBefore).filter((p) => p !== null),
+    [enabledPoints],
+  );
   // SNR needs a noise reading, which only some platforms report
   const hasNoise = points.some((p) => snrOf(p.wifiData) !== null);
   // Speed maps only make sense once a point has a speed reading
@@ -257,8 +272,12 @@ export function Heatmaps() {
   /* ---------- data ---------- */
 
   const generateHeatmapData = useCallback(
-    (metric: MeasurementTestType, property: HeatmapProperty) =>
-      enabledPoints
+    (
+      metric: MeasurementTestType,
+      property: HeatmapProperty,
+      when: WantedMap["when"],
+    ) =>
+      (when === "before" ? pointsBefore : enabledPoints)
         .map((p) => {
           const value = heatmapValue(p, metric, property);
           return value === null
@@ -271,14 +290,16 @@ export function Heatmaps() {
               };
         })
         .filter((v): v is HeatmapDatum => v !== null),
-    [enabledPoints],
+    [enabledPoints, pointsBefore],
   );
 
   /** A map's points: its measurement, or the scan of its access points. */
   const dataFor = useCallback(
     (w: WantedMap): HeatmapDatum[] => {
       const include = w.include;
-      if (!include) return generateHeatmapData(w.metric, w.property);
+      if (!include) {
+        return generateHeatmapData(w.metric, w.property, w.when);
+      }
       return enabledPoints.flatMap((p) => {
         const value = scanValue(p, include);
         return value === null
@@ -287,6 +308,20 @@ export function Heatmaps() {
       });
     },
     [enabledPoints, generateHeatmapData],
+  );
+
+  /** What sets a map's automatic scale: a before and after pair shares one. */
+  const scaleValues = useCallback(
+    (w: WantedMap): number[] => {
+      const maps: WantedMap[] = w.when
+        ? [
+            { ...w, when: "before" },
+            { ...w, when: "after" },
+          ]
+        : [w];
+      return maps.flatMap((map) => dataFor(map).map((p) => p.value));
+    },
+    [dataFor],
   );
 
   /* ---------- drawing ---------- */
@@ -480,13 +515,21 @@ export function Heatmaps() {
       ctx.font = `600 ${fontPx}px ui-sans-serif, system-ui, sans-serif`;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.fillText(title, margin, margin + H + captionH / 2 + margin / 2);
+      ctx.fillText(
+        withWhen(title, w.when),
+        margin,
+        margin + H + captionH / 2 + margin / 2,
+      );
       ctx.fillStyle = "#6b7280";
       ctx.font = `${fontPx * 0.85}px ui-sans-serif, system-ui, sans-serif`;
       ctx.textAlign = "right";
       const when = data.length
         ? new Date(
-            Math.max(...enabledPoints.map((p) => p.timestamp)),
+            Math.max(
+              ...(w.when === "before" ? pointsBefore : enabledPoints).map(
+                (p) => p.timestamp,
+              ),
+            ),
           ).toLocaleDateString()
         : "";
       ctx.fillText(
@@ -513,6 +556,7 @@ export function Heatmaps() {
       radius,
       asPercentage,
       enabledPoints,
+      pointsBefore,
     ],
   );
 
@@ -523,8 +567,23 @@ export function Heatmaps() {
       metric: MeasurementTestType,
       property: HeatmapProperty,
       title: string,
-    ) =>
-      list.push({ key, scaleKey: key, cacheKey: key, metric, property, title });
+    ) => {
+      const map = {
+        key,
+        scaleKey: key,
+        cacheKey: key,
+        metric,
+        property,
+        title,
+      };
+      if (!comparing) {
+        list.push(map);
+        return;
+      }
+      const before = `${key}-before`;
+      list.push({ ...map, key: before, cacheKey: before, when: "before" });
+      list.push({ ...map, cacheKey: `${key}-after`, when: "after" });
+    };
     for (const metric of selectedMetrics) {
       const single = singleMapProperty[metric];
       if (single) {
@@ -571,6 +630,7 @@ export function Heatmaps() {
     scanNetwork,
     scanSplit,
     apMapping,
+    comparing,
   ]);
 
   // Keep in-flight results as well as completed maps, so editing one scale
@@ -593,7 +653,7 @@ export function Heatmaps() {
         const data = dataFor(w);
         const scale = resolveColourScale(
           w.property,
-          data.map((p) => p.value),
+          scaleValues(w),
           settings.gradient,
           settings.heatmapRanges?.[w.scaleKey],
         );
@@ -616,6 +676,7 @@ export function Heatmaps() {
     wanted,
     renderHeatmap,
     dataFor,
+    scaleValues,
     settings.gradient,
     settings.heatmapRanges,
   ]);
@@ -830,7 +891,8 @@ export function Heatmaps() {
               >
                 {selectedMetrics.map((metric) => {
                   const maps = wanted.filter(
-                    (w) => w.metric === metric && !w.include,
+                    (w) =>
+                      w.metric === metric && !w.include && w.when !== "before",
                   );
                   if (!maps.length) return null;
                   return (
@@ -851,10 +913,7 @@ export function Heatmaps() {
                           scale={settings.heatmapRanges?.[w.scaleKey]}
                           automaticRange={toDisplayRange(
                             w.property,
-                            resolveHeatmapRange(
-                              w.property,
-                              dataFor(w).map((p) => p.value),
-                            ),
+                            resolveHeatmapRange(w.property, scaleValues(w)),
                           )}
                           speedScale={usesSpeedScale(
                             w.property,
@@ -893,6 +952,8 @@ export function Heatmaps() {
             </label>
           )}
 
+          <StartComparison />
+
           <p className="text-xs text-muted-foreground">
             {enabledPoints.length} of {points.length} point
             {points.length === 1 ? "" : "s"} used
@@ -901,13 +962,16 @@ export function Heatmaps() {
         </aside>
 
         <div className="min-w-0 space-y-5">
+          <ComparisonResult />
           <SurveyFindings />
           <div
             className={cn(
               "grid gap-5",
               wanted.length <= 1
                 ? "grid-cols-1"
-                : "md:grid-cols-2 2xl:grid-cols-3",
+                : comparing // pairs side by side
+                  ? "md:grid-cols-2"
+                  : "md:grid-cols-2 2xl:grid-cols-3",
             )}
             data-testid="heatmap-gallery"
           >
@@ -919,7 +983,9 @@ export function Heatmaps() {
             )}
             {wanted.map((w) => {
               const r = heatmaps[w.key];
-              const title = w.include ? `Scanned: ${w.title}` : w.title;
+              const title = w.include
+                ? `Scanned: ${w.title}`
+                : withWhen(w.title, w.when);
               if (points.length === 0) return null;
               if (!r) return <SkeletonTile key={w.key} title={title} />;
               if (!r.src) {

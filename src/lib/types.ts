@@ -211,6 +211,8 @@ export interface SurveyPointActions {
   add: (newPoint: SurveyPoint) => void;
   update: (point: SurveyPoint, updatedData: Partial<SurveyPoint>) => void;
   delete: (points: SurveyPoint[]) => void;
+  /** Keep all readings as "before" (true), or forget those kept (false) */
+  compare: (on: boolean) => void;
 }
 
 /**

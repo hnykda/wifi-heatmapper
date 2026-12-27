@@ -242,6 +242,15 @@ export const surveyPointSchema = z.preprocess(
     isEnabled: pointFields.isEnabled.catch(true),
     label: pointLabelLenient,
     nearby: lenientArray(nearbyNetworkSchema).optional(),
+    /** the reading kept to compare with (comparison.ts); set by the server */
+    before: z
+      .object({
+        wifiData: pointFields.wifiData,
+        iperfData: pointFields.iperfData,
+        timestamp: pointFields.timestamp,
+      })
+      .optional()
+      .catch(undefined),
   }),
 );
 
