@@ -1,0 +1,26 @@
+name: Homebrew
+
+# Tells hnykda/homebrew-tap to update its cask as soon as a release is
+# published (see docs/dev/desktop-app.md, "Homebrew tap").
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  update-tap:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+    steps:
+      - name: Start the tap's update workflow
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::HOMEBREW_TAP_TOKEN is not set; the tap updates on its daily run instead"
+            exit 0
+          fi
+          # GitHub disables scheduled workflows after 60 days without a commit.
+          gh workflow enable update.yml -R hnykda/homebrew-tap
+          gh workflow run update.yml -R hnykda/homebrew-tap
