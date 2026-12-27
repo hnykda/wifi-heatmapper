@@ -362,7 +362,11 @@ strength or throughput across the floorplan.
 
 Values are scaled to the colour range (0..1) in JavaScript before they go
 to the GPU, and clamped only after interpolation, so measurements outside a
-fixed range still pull on their neighbours.
+fixed range still pull on their neighbours. The shader then places the value
+between the scale's ticks (`resolveColourScale` in _lib/heatmap-scale.ts_):
+six values, evenly spaced along the colours from poor to good. Most maps have
+even steps; the automatic speed scale does not, and the ticks fall for maps
+where low is good.
 
 ## Radius slider in Heatmaps
 

@@ -383,7 +383,7 @@ pixels, with the origin at the top left. Throughput is in Mbps.
 | Tool | What it does |
 | --- | --- |
 | `list_surveys` | Floor plans, and for each survey its point count, whether throughput tests are on, and when it was last saved. A survey file that cannot be read is listed with `unreadable: true`. |
-| `get_survey(name)` | All points and a summary. Optional thresholds: `weakSignalPercent` (default 55, -67 dBm, where the heat map turns green), `deadSignalPercent` (25, about -85 dBm), `slowDownloadMbps` (25). `includePoints: false` returns the summary only; `includeScans: true` adds each point's full scan. |
+| `get_survey(name)` | All points and a summary. Optional thresholds: `weakSignalPercent` (default 40, -76 dBm, where the heat map turns red), `deadSignalPercent` (25, about -85 dBm), `slowDownloadMbps` (25). `includePoints: false` returns the summary only; `includeScans: true` adds each point's full scan. |
 | `get_settings(name)` | The settings `update_settings` can change. |
 | `update_settings(name, ...)` | Change some of them and save the survey. |
 | `copy_settings(from, to, parts?)` | Copy settings from one survey to another and save it. |
@@ -419,7 +419,8 @@ only, no iperf3 server, or it failed); a test that ran and got nothing
 through is `{ "mbps": 0 }`, a dead spot. `channel`, `bandGHz`,
 `channelWidthMHz` and `txRateMbps` are `null` where the system did not
 report them. UDP
-results have `mbps` (what arrived), `jitterMs`, `lostPackets` and
+results have `mbps` (what arrived), `jitterMs`, `packetLossPercent` (lost
+packets in percent of those sent), and the counts `lostPackets` and
 `packetsReceived` (without the lost ones).
 
 `accessPointLocations` lists the access points the person marked on the
@@ -435,19 +436,32 @@ The summary only uses points that are switched on, like the heat maps:
 
 ```json
 "summary": {
+  "findings": [
+    { "kind": "weak", "pointIds": ["Point_25", "Point_7", "Point_24"],
+      "text": "3 of 25 spots are weak: Point_25, Office, Point_24." }
+  ],
   "points": 25, "enabledPoints": 25, "throughputMeasuredPoints": 25,
   "metrics": {
     "signalPercent": { "count": 25, "min": 20, "median": 63, "max": 93, "unit": "%" },
     "tcpDownloadMbps": { "count": 25, "min": 36, "median": 357.2, "max": 778.4, "unit": "Mbps" }
   },
   "deadZonePointIds": ["Point_25"],
-  "weakSignalPointIds": ["Point_7", "Point_13", "Point_18", "Point_19", "Point_23", "Point_24"],
+  "weakSignalPointIds": ["Point_7", "Point_24"],
   "accessPoints": [
     { "bssid": "9e05d696e830", "apName": null, "ssid": "Demo Network", "bandGHz": 5,
       "channels": [44], "points": 25, "medianSignalPercent": 63 }
   ]
 }
 ```
+
+`findings` is what the app says under **What this shows** above its heat maps:
+`weak`, `farAccessPoint` (the computer stayed on an access point at least 12
+dB weaker than another one of the same network and band that its scan heard),
+`slow` (slow although the signal is good, 55% or more), or one `none` when
+nothing stands out. It is empty below three points. `weak` covers both
+`deadZonePointIds` and `weakSignalPointIds`, and follows the thresholds you
+give. The loss of the fixed-rate tests is in `metrics` as
+`udpDownloadPacketLoss` and `udpUploadPacketLoss`, in percent.
 
 #### Scans of all access points
 
@@ -492,7 +506,7 @@ roaming problem, not a coverage one.
 (signal-to-noise ratio in dB; only points with a noise reading, which macOS
 and some Linux drivers give and Windows doesn't), `tcpDownload-bitsPerSecond`, `tcpDownload-retransmits`,
 `tcpUpload-bitsPerSecond`, and for `udpDownload` and `udpUpload` each of
-`-bitsPerSecond`, `-jitterMs`, `-lostPackets`, `-packetsReceived`.
+`-bitsPerSecond`, `-jitterMs`, `-packetLoss` (percent of the packets sent).
 `cells` (2 to 60, default 20) is the number of cells along the longer side.
 
 The grid is computed the way the app draws the map: inverse-distance
@@ -500,13 +514,14 @@ weighting with power 3, from the points that are switched on, using the
 same radius as the Heat maps tab (yours, or the automatic one). A cell is
 `null` where no point is close enough, which is blank on the map. Values
 are in the map's units and are not clamped; the colour scale is returned
-separately.
+separately: its `ticks` are evenly spaced along the legend from the poor
+(red) end to the good (green) one, so they fall where `lowIsGood` is `true`.
 
 ```
 > get_heatmap_grid {"name":"Demo flat.png","metric":"signalStrength","cells":8}
 {"unit":"%","pointsUsed":25,"radius":{"pixels":156,"automatic":true},
  "floorPlan":{"width":1024,"height":763},
- "colourScale":{"min":0,"max":100,"fixed":false},
+ "colourScale":{"min":0,"max":100,"ticks":[0,20,40,60,80,100],"lowIsGood":false,"fixed":false},
  "columns":8,"rows":6,
  "x":[64,192,320,448,576,704,832,960], "y":[64,191,318,445,572,699],
  "values":[[71,76.9,83.7,81.8,63.2,51.7,42.2,29], ...]}

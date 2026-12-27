@@ -220,15 +220,39 @@ In mock mode, "Add sample points" fills the plan with synthetic points.
 
 ![Heat maps](../images/heatmaps.png)
 
-Tick the measurements you want to see. By default, signal strength uses a
-0–100% scale; other measurements run from 0 to each map's maximum.
+Tick the measurements you want to see. Your choices stay as they are, for
+each survey, until you reload the page.
+
+**What this shows**, above the maps, says in words what stands out, from the
+points that are switched on:
+
+* **weak spots**: signal below 40% (-76 dBm), red on the map;
+* in a survey that [scans all access points](#settings), spots where the
+  **computer stayed on a clearly weaker access point** than another one of
+  the same network that it could hear on the same band. Clearly means 12 dB,
+  the difference at which a [Mac itself would
+  switch](https://support.apple.com/102002). Spots with a good signal anyway
+  (55% and up) don't count;
+* **slow spots with a good signal**: download below 25 Mbps where the signal
+  is 55% or better.
+
+If nothing stands out, it says so in one line. With fewer than three points
+it stays hidden. [Weak or slow spots](getting-started.md#weak-or-slow-spots)
+explains what you can do.
+
+By default, signal strength uses a 0–100% scale. Speed is red below 5 Mbps,
+yellow up to 25 and green from there, and the green gets darker towards 1000
+Mbps, whatever your fastest spot is (see
+[what the speed colours mean](how-it-works.md#what-the-speed-colours-mean)).
+Jitter, lost packets and retransmits run from 0, green, to the map's maximum,
+red.
 
 The **Speed** maps (download speed, upload speed and the fixed-rate UDP
 tests) appear once at least one point has a speed reading. Until then a line
 under the list says the survey measures signal only, with a link to
 Settings. **Speed detail** picks what each speed map shows: speed in Mbps,
-jitter (variation in delay), lost or received packets, or resent data
-(retransmits).
+jitter (variation in delay), lost packets in percent of those sent, or
+resent data (retransmits).
 
 **Signal-to-noise ratio** (RSSI minus the noise floor, in dB; 0–50 dB by
 default, higher is better) uses only points with a noise reading. macOS and
@@ -263,16 +287,17 @@ Under **Colour scales** (folded away until you open it), turn on a fixed scale f
 **Lower** and **Upper** values. Each map has independent bounds: download,
 upload and the two fixed-rate (UDP) tests do not share ranges, even for the
 same parameter. Signal strength has its own range too. The first time you
-enable a fixed scale, it freezes that map's current automatic range. While a
+enable a fixed scale, it starts from 0 to that map's maximum (0–100% for
+signal, 0–50 dB for signal-to-noise ratio). While a
 field is empty or invalid, the last valid range stays active. Use identical ranges in your before and after
 surveys to compare them. Ranges are saved with each survey.
 
-Speed bounds use Mbps, jitter uses ms, packet values use counts, and
-signal bounds use percent even when its legend shows dBm. The map, legend
+Speed bounds use Mbps, jitter uses ms, lost packets use percent,
+retransmits use counts, and signal bounds use percent even when its legend shows dBm. The map, legend
 and downloaded PNG all use the chosen range. Values outside it use the
-endpoint colours; measurements are unchanged. Green represents higher
-values, so lower jitter, packet loss and retransmits are better even though
-they appear toward the red end. Turn off the fixed scale to restore automatic
+endpoint colours; measurements are unchanged. Green is always the good end:
+high for signal and speed, low for jitter, lost packets and retransmits. A
+fixed speed scale spreads the colours evenly between its two values. Turn off the fixed scale to restore automatic
 scaling. Your saved bounds are retained while off, including across reloads;
 turning it on again restores them rather than freezing a new automatic range.
 
@@ -281,7 +306,8 @@ turning it on again restores them rather than freezing a new automatic range.
 the strongest and weakest signal. By default the map is red below 40%
 (-76 dBm), yellow up to 55% (-67 dBm) and green from there; see
 [Signal strength in percent and dBm](how-it-works.md#signal-strength-in-percent-and-dbm)
-for why. **Reset to default** brings back these colours after you change
+for why. Once you change the colours, speed maps use yours too, spread from 0
+to each map's maximum. **Reset to default** brings back these colours after you change
 them.
 
 **Show readings at points** puts each measurement's value on the spot where
