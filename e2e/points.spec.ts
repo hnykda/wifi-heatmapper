@@ -137,3 +137,54 @@ test("other failures don't offer to save no signal", async ({ page, mock }) => {
     await panel.getByRole("button", { name: "Dismiss" }).click();
   }
 });
+
+test("the selected point can be dragged, another one can't", async ({
+  page,
+  mock,
+}) => {
+  await mock.set({ signal: 50 });
+  const name = await uploadFloorplan(page);
+  await gotoTab(page, "floorplan");
+  await measureAt(page, 0.3, 0.4);
+  const read = async () => (await readSurvey(page, name)).surveyPoints;
+  await readSurvey(page, name, (s) => s.surveyPoints.length === 1);
+  const [before] = await read();
+  const patches: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "PATCH") patches.push(r.url());
+  });
+  const drag = async (from: [number, number], to: [number, number]) => {
+    const a = await at(page, ...from);
+    const b = await at(page, ...to);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 6 });
+    await page.mouse.up();
+  };
+
+  // not selected: nothing moves, nothing is measured or selected
+  const details = page.getByTestId("point-details");
+  await drag([0.3, 0.4], [0.6, 0.6]);
+  await expect(details).toHaveCount(0);
+  expect(await read()).toEqual([before]);
+  expect(patches).toEqual([]);
+
+  // selected: it moves, with one save, and stays selected
+  await clickAt(page, 0.3, 0.4);
+  await expect(details).toBeVisible();
+  await drag([0.3, 0.4], [0.2, 0.7]);
+  await expect(details).toContainText("x 160, y 350");
+  await expect.poll(read).toEqual([
+    {
+      ...before,
+      x: expect.closeTo(160, -1),
+      y: expect.closeTo(350, -1),
+    },
+  ]);
+  expect(patches).toHaveLength(1);
+
+  // dropped outside the plan: kept at its edge
+  await drag([0.2, 0.7], [-0.03, 0.7]);
+  await expect.poll(async () => (await read())[0].x).toBe(0);
+  expect(patches).toHaveLength(2);
+});
