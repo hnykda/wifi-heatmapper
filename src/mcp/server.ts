@@ -26,6 +26,7 @@ import {
 } from "../lib/heatmap-grid";
 import { lowIsGood, resolveColourScale } from "../lib/heatmap-scale";
 import { defaultGradient } from "../lib/survey-defaults";
+import { DEFAULT_THRESHOLDS, surveyFindings } from "../lib/survey-findings";
 import type { MeasurementTestType, SurveyPoint } from "../lib/types";
 import { sanitizeFilename } from "../lib/utils";
 import { POINT_LABEL_MAX } from "../lib/point-label";
@@ -47,7 +48,6 @@ import {
   toSettingsPatch,
 } from "./settings-allowlist";
 import {
-  DEFAULT_THRESHOLDS,
   describeAccessPoints,
   describePoint,
   describeScannedAccessPoints,
@@ -241,7 +241,7 @@ export function createMcpServer(client: AppClient, version: string): McpServer {
       description:
         "All points of a survey (id and the name the person gave it, if any, position in floor-plan pixels, signal %, RSSI dBm, SSID/BSSID, access point name, " +
         "iperf3 results, enabled or not) and a summary: min/median/max per metric over enabled points, " +
-        "dead-zone, weak and slow points, and the access points seen. Throughput is in Mbps; null means the test did not run. " +
+        "dead-zone, weak and slow points, the access points seen, and findings: what stands out, in the sentences the app shows above its heat maps. Throughput is in Mbps; null means the test did not run. " +
         "accessPointLocations are where the person marked their routers and access points on the plan (name, position, note, the BSSIDs it broadcasts); they are not measurements. " +
         "If the survey scanned all access points (scanNearby), each point has accessPointsInRange (null: measured without a scan) and the summary has scannedAccessPoints: " +
         "every access point radio heard, with its band, channels, how many points heard it, its strongest signal and where; own marks the person's network, the rest are neighbours (useful for choosing a channel). " +
@@ -254,7 +254,7 @@ export function createMcpServer(client: AppClient, version: string): McpServer {
           .max(100)
           .optional()
           .describe(
-            `Signal below this is weak (default ${DEFAULT_THRESHOLDS.weakSignalPercent}%, -67 dBm)`,
+            `Signal below this is weak (default ${DEFAULT_THRESHOLDS.weakSignalPercent}%, -76 dBm, where the signal map turns red)`,
           ),
         deadSignalPercent: z
           .number()
@@ -318,6 +318,7 @@ export function createMcpServer(client: AppClient, version: string): McpServer {
             ? { appVersion: survey.meta.appVersion, os: survey.meta.osName }
             : null,
           summary: {
+            findings: surveyFindings(surveyPoints, apNames, thresholds),
             ...summary,
             ...(hasScans(surveyPoints)
               ? {

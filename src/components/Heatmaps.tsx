@@ -50,6 +50,7 @@ import {
   HeatmapChoices,
   useHeatmapChoices,
 } from "@/lib/heatmap-choices";
+import { SurveyFindings } from "./SurveyFindings";
 import HeatmapImage from "./HeatmapImage";
 import HeatmapModal from "./HeatmapModal";
 import { hasSpeedData } from "@/lib/measurement-mode";
@@ -900,6 +901,7 @@ export function Heatmaps() {
         </aside>
 
         <div className="min-w-0 space-y-5">
+          <SurveyFindings />
           <div
             className={cn(
               "grid gap-5",

@@ -23,6 +23,10 @@ import {
   type ScannedNetwork,
 } from "../lib/nearby-networks";
 import {
+  DEFAULT_THRESHOLDS,
+  type SummaryThresholds,
+} from "../lib/survey-findings";
+import {
   isValidMacAddress,
   normalizeMacAddress,
   packetLossPercent,
@@ -251,24 +255,6 @@ export function stats(values: number[], digits = 1): Stats | null {
     max: round(v[v.length - 1], digits),
   };
 }
-
-export interface SummaryThresholds {
-  /**
-   * Signal below this (%) is weak. 55% is -67 dBm, where the heat map's
-   * default colours turn from yellow to green (survey-defaults.ts).
-   */
-  weakSignalPercent: number;
-  /** Signal below this (%) is a dead zone. 25% is about -85 dBm. */
-  deadSignalPercent: number;
-  /** TCP download below this (Mbps) is slow. */
-  slowDownloadMbps: number;
-}
-
-export const DEFAULT_THRESHOLDS: SummaryThresholds = {
-  weakSignalPercent: 55,
-  deadSignalPercent: 25,
-  slowDownloadMbps: 25,
-};
 
 /** Metrics summarised, with how to read each from a point record. */
 const METRICS: {

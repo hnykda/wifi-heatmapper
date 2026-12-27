@@ -154,6 +154,62 @@ test("a survey's own colours spread over the speed map's range", async ({
   ).toContainText("0 to this map's maximum");
 });
 
+test("What this shows names weak, held back and slow spots", async ({
+  page,
+}) => {
+  const heard = (bssid: string, rssi: number) => ({
+    ssid: "Home",
+    bssid,
+    rssi,
+    signalStrength: 50,
+    channel: 36,
+    band: 5,
+    channelWidth: 80,
+  });
+  await openSurvey(page, [
+    { label: "Desk", signal: 90, mbps: 8 },
+    { label: "WC", signal: 20, mbps: 5 },
+    {
+      label: "Attic",
+      signal: 45,
+      mbps: 40,
+      nearby: [heard("aabbccddee01", -73), heard("112233445501", -50)],
+    },
+  ]);
+  const findings = page.getByTestId("survey-findings");
+  await expect(findings.locator("p")).toHaveText([
+    "1 of 3 spots is weak: WC.",
+    "At 1 of 1 spot the computer stayed on a clearly weaker access point than another one it could hear: Attic.",
+    "1 of 3 spots is slow (download under 25 Mbps) despite a good signal: Desk.",
+  ]);
+  await expect(findings.getByRole("link")).toHaveAttribute(
+    "href",
+    "https://wifi-heatmapper.danielalder.cz/docs/getting-started#weak-or-slow-spots",
+  );
+});
+
+test("What this shows: one line when all is well, nothing for two spots", async ({
+  page,
+}) => {
+  const good = { signal: 80, mbps: 300 };
+  await openSurvey(page, [
+    { label: "A", ...good },
+    { label: "B", ...good },
+    { label: "C", ...good },
+  ]);
+  const findings = page.getByTestId("survey-findings");
+  await expect(findings.locator("p")).toHaveText([
+    "No weak spots: the signal is usable at all 3 spots.",
+  ]);
+  await expect(findings.getByRole("link")).toHaveCount(0);
+
+  await gotoTab(page, "points");
+  await page.getByTestId("points-row").first().getByRole("switch").click();
+  await gotoTab(page, "heatmaps");
+  await expect(page.getByTestId("heatmap-signalStrength")).toBeVisible();
+  await expect(findings).toHaveCount(0);
+});
+
 test("the choices stay per survey while the page is open", async ({ page }) => {
   const spots = ["A", "B", "C"].map((label) => ({
     label,

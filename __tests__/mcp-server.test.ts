@@ -544,6 +544,7 @@ describe("MCP server over stdio against a fake app", () => {
     });
     expect(r.summary.deadZonePointIds).toEqual(["Point_2"]);
     expect(r.summary.slowDownloadPointIds).toEqual(["Point_2"]);
+    expect(r.summary.findings).toEqual([]); // two points say nothing
     expect(r.summary.accessPoints[0]).toMatchObject({
       apName: "Hall",
       points: 2,

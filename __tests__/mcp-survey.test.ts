@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  DEFAULT_THRESHOLDS,
-  describePoint,
-  stats,
-  summarizeSurvey,
-} from "@/mcp/survey";
+import { DEFAULT_THRESHOLDS } from "@/lib/survey-findings";
+import { describePoint, stats, summarizeSurvey } from "@/mcp/survey";
 import {
   getDefaultIperfResults,
   getDefaultWifiResults,
