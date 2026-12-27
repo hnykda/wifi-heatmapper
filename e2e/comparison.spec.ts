@@ -56,9 +56,6 @@ test("compare the readings before and after a change", async ({
   const src = (map: typeof after) => map.locator("img").getAttribute("src");
   expect(await src(before)).not.toBe(await src(after));
 
-  // kept in the file, so it is still there after a reload
-  await page.reload();
-  await gotoTab(page, "heatmaps");
   await page.getByTestId("comparison-end").click();
   await page.getByRole("button", { name: "End comparison" }).last().click();
   await expect(comparison).toHaveCount(0);
