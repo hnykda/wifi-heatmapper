@@ -8,6 +8,7 @@ desktop
 data/surveys
 data/media
 public/media
+public/pdfjs
 datas
 playwright-report
 test-results

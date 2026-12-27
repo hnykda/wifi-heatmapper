@@ -82,7 +82,7 @@ src/app/                Next.js app router: layout, page, API routes
   api/status            what is running (version, OS, mock mode, iperf3)
   api/media             floor plan images: list, upload, serve, delete
   api/settings          survey files: read, change settings, list, delete
-  api/surveys           a survey's points: add, change, delete
+  api/surveys           a survey's points: add, change, delete; export and import a survey
   api/start-task        start/stop a measurement job, or ask for its status
   api/events            server-sent progress events, to every open tab
   webGL/                heat map renderer (inverse-distance weighting)

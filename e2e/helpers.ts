@@ -39,6 +39,44 @@ export function makePng(width: number, height: number): Buffer {
   ]);
 }
 
+/**
+ * A PDF with one page per label: a room outline and the label as text, in a
+ * font the PDF doesn't include. With `locked` it asks for a password.
+ */
+export function makePdf(labels: string[], { locked = false } = {}): Buffer {
+  const kids = labels.map((_, i) => `${4 + i * 2} 0 R`).join(" ");
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    `<< /Type /Pages /Kids [${kids}] /Count ${labels.length} >>`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  labels.forEach((label, i) => {
+    // A4 landscape
+    const drawing = `4 w 60 60 722 475 re S 400 60 m 400 400 l S BT /F1 48 Tf 90 440 Td (${label}) Tj ET`;
+    objects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`,
+      `<< /Length ${drawing.length} >>\nstream\n${drawing}\nendstream`,
+    );
+  });
+  let trailer = `/Size ${objects.length + 1} /Root 1 0 R`;
+  if (locked) {
+    // no password, not even an empty one, matches these
+    const key = "ab".repeat(32);
+    trailer += ` /ID [<00> <00>] /Encrypt << /Filter /Standard /V 1 /R 2 /P -4 /O <${key}> /U <${key}> >>`;
+  }
+  let pdf = "%PDF-1.4\n";
+  const offsets = objects.map((object, i) => {
+    const at = pdf.length;
+    pdf += `${i + 1} 0 obj\n${object}\nendobj\n`;
+    return at;
+  });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const at of offsets) pdf += `${String(at).padStart(10, "0")} 00000 n \n`;
+  pdf += `trailer\n<< ${trailer} >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(pdf, "latin1");
+}
+
 let counter = 0;
 export function uniqueName(prefix = "e2e"): string {
   counter++;
