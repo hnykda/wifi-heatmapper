@@ -9,7 +9,8 @@ import {
   getDefaultWifiResults,
   isValidMacAddress,
   normalizeMacAddress,
-  percentageToRssi,
+  rssiToPercentage,
+  windowsQualityToRssi,
   channelToBand,
   bySignalStrength,
 } from "./utils";
@@ -245,8 +246,9 @@ export function parseNetshNetworks(text: string): WifiResults[] {
     }
 
     if (key == "signalStrength") {
-      wifiResult.signalStrength = Number(val.replace("%", "")); // remove any "%"
-      wifiResult.rssi = percentageToRssi(wifiResult.signalStrength);
+      // Windows' percentage has its own scale: go through dBm
+      wifiResult.rssi = windowsQualityToRssi(Number(val.replace("%", "")));
+      wifiResult.signalStrength = rssiToPercentage(wifiResult.rssi);
       continue;
     }
 
@@ -348,7 +350,9 @@ export function parseNetshInterfaces(output: string): WifiResults {
   }
   //set frequency band and rssi
   networkInfo.band = channelToBand(networkInfo.channel);
-  networkInfo.rssi = percentageToRssi(networkInfo.signalStrength);
+  // Windows' percentage has its own scale: go through dBm
+  networkInfo.rssi = windowsQualityToRssi(networkInfo.signalStrength);
+  networkInfo.signalStrength = rssiToPercentage(networkInfo.rssi);
 
   return networkInfo;
 }

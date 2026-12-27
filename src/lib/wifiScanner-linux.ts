@@ -366,7 +366,8 @@ export function parseIwOutput(
         logger.debug(`freq/channel: ${freqMhz} ${chan}`);
         if (chan) {
           networkInfo.channel = chan;
-          networkInfo.band = channelToBand(chan);
+          // not from the channel: 6 GHz channel numbers overlap the others
+          networkInfo.band = frequencyTextToBand(freqMatch[1]);
         } else {
           networkInfo.channel = 0;
           networkInfo.band = 0;
@@ -496,6 +497,7 @@ export const getCandidateSSIDs = (nmcliData: string): WifiResults[] => {
     candidate.ssid = cols[2];
     candidate.channel = parseInt(cols[4]);
     candidate.txRate = stripMbps(cols[5]);
+    // the same scale as ours: -100..-40 dBm (nm_wifi_utils_level_to_quality)
     candidate.signalStrength = parseInt(cols[6]);
     candidate.rssi = percentageToRssi(candidate.signalStrength);
     candidate.band =

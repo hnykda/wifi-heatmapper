@@ -56,6 +56,7 @@ import {
 } from "./access-points";
 import { COPY_PART_NAMES, type CopyPart } from "./survey-ops";
 import type { Gradient, HeatmapKey, HeatmapRanges } from "./types";
+import { arrivedBitsPerSecond, rssiToPercentage } from "./utils";
 
 const logger = getLogger("schema");
 
@@ -534,9 +535,10 @@ export type SurveyDocument = Omit<
 /**
  * The version of the survey file format, stamped into `meta` on each save
  * (survey-store.ts). 2 (after 0.8): a speed test that did not run is null, not
- * zeros.
+ * zeros. 3 (after 1.0.1): Windows signal is on the app's percentage scale,
+ * and UDP speed and packets are what arrived, not what was sent.
  */
-export const SURVEY_SCHEMA_VERSION = 2;
+export const SURVEY_SCHEMA_VERSION = 3;
 
 /**
  * Files before schema version 2 stored a speed test that did not run as
@@ -562,6 +564,64 @@ export function migrateUnmeasuredTests<
 }
 
 /**
+ * A signal percentage saved on Windows' own scale (-100..-50 dBm) next to
+ * its dBm reading, on the app's scale. Anything else is returned as it is,
+ * including netsh readings: their dBm was derived from the percentage, so
+ * nothing in the file tells them apart.
+ */
+function correctedSignal(rssi: number, signalStrength: number): number {
+  if (rssi >= 0) return signalStrength;
+  const expected = rssiToPercentage(rssi);
+  const windows = Math.min(100, Math.max(0, 2 * (rssi + 100)));
+  return Math.abs(signalStrength - expected) > 2 &&
+    Math.abs(signalStrength - windows) <= 4
+    ? expected
+    : signalStrength;
+}
+
+/**
+ * Before schema version 3, readings from the Windows WLAN API kept Windows'
+ * percentage, and UDP tests stored the rate and packets sent. Correct both
+ * from what was saved with them.
+ */
+export function migrateMeasuredValues<
+  T extends Pick<z.output<typeof surveyFileSchema>, "surveyPoints" | "meta">,
+>(survey: T): T {
+  if ((survey.meta?.schemaVersion ?? 0) >= 3) return survey;
+  const signal = <W extends { rssi: number; signalStrength: number }>(
+    w: W,
+  ) => ({
+    ...w,
+    signalStrength: correctedSignal(w.rssi, w.signalStrength),
+  });
+  return {
+    ...survey,
+    surveyPoints: survey.surveyPoints.map((point) => {
+      const iperfData = { ...point.iperfData };
+      for (const key of ["udpDownload", "udpUpload"] as const) {
+        const test = iperfData[key];
+        if (!test?.packetsReceived || !test.lostPackets) continue;
+        iperfData[key] = {
+          ...test,
+          bitsPerSecond: arrivedBitsPerSecond(
+            test.bitsPerSecond,
+            test.packetsReceived,
+            test.lostPackets,
+          ),
+          packetsReceived: Math.max(0, test.packetsReceived - test.lostPackets),
+        };
+      }
+      return {
+        ...point,
+        iperfData,
+        wifiData: signal(point.wifiData),
+        ...(point.nearby ? { nearby: point.nearby.map(signal) } : {}),
+      };
+    }),
+  };
+}
+
+/**
  * parseSurveyFile() - whatever is in a survey file, as a complete survey for
  * that floor plan. The floor plan name and image URL come from the name the
  * survey was asked for (older files stored a /media/... path that is no
@@ -573,7 +633,7 @@ export function parseSurveyFile(
   sameFile: (a: string, b: string) => boolean = (a, b) => a === b,
 ): SurveyDocument {
   const survey = migrateMeasurementMode(
-    migrateUnmeasuredTests(surveyFileSchema.parse(raw)),
+    migrateMeasuredValues(migrateUnmeasuredTests(surveyFileSchema.parse(raw))),
   );
   const name =
     survey.floorplanImageName && sameFile(survey.floorplanImageName, floorPlan)

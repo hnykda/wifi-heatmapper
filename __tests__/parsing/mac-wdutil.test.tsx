@@ -1,7 +1,10 @@
 import { expect, test } from "vitest";
 import fs from "fs";
 import path from "path";
-import { parseWdutilOutput } from "../../src/lib/wifiScanner-macos";
+import {
+  parseChannel,
+  parseWdutilOutput,
+} from "../../src/lib/wifiScanner-macos";
 
 // ============================
 
@@ -116,4 +119,17 @@ test("parsing wdutil with no wifi signal", () => {
     phyMode: "None",
     security: "None",
   });
+});
+
+test.each([
+  ["2g1/20", [2.4, 1, 20]],
+  ["5g144/40", [5, 144, 40]],
+  ["6g37/160", [6, 37, 160]],
+  ["6g5/80", [6, 5, 80]], // not 2.4: the number alone can't tell
+  ["5g165 (20 MHz, Active)", [5, 165, 20]],
+  ["11 (20 MHz, Active)", [2.4, 11, 20]],
+  ["144 (40Mhz, DFS)", [5, 144, 40]],
+  ["", [2.4, 0, 0]],
+])("wdutil channel %j", (text, expected) => {
+  expect(parseChannel(text)).toEqual(expected);
 });

@@ -41,10 +41,10 @@ describe("extractIperfResults", () => {
       const result = extractIperfResults(iperfUdpMacResult, true);
 
       // Test core values are extracted correctly
-      expect(result.bitsPerSecond).toBeCloseTo(948249237.17, 0); // Close to 948 Mbps
+      expect(result.bitsPerSecond).toBeCloseTo(51704869.52, 0); // what arrived, not the 948 Mbps sent
       expect(result.jitterMs).toBeCloseTo(0.224, 2); // ~0.224 ms jitter - using 2 decimal precision
       expect(result.lostPackets).toBe(16489);
-      expect(result.packetsReceived).toBe(82494);
+      expect(result.packetsReceived).toBe(4486); // 20975 counted, 16489 of them lost
 
       // These values are specific to UDP tests - retransmits don't apply to UDP
       expect(result.retransmits).toBe(0);
@@ -54,10 +54,10 @@ describe("extractIperfResults", () => {
       const result = extractIperfResults(iperfUdpUbuntuResult, true);
 
       // Test core values are extracted correctly
-      expect(result.bitsPerSecond).toBeCloseTo(113095072.39, 0); // Close to 113 Mbps
+      expect(result.bitsPerSecond).toBeCloseTo(110991653.1, 0); // 113 Mbps sent, 1.86% lost
       expect(result.jitterMs).toBeCloseTo(0.044, 3); // ~0.044 ms jitter
       expect(result.lostPackets).toBe(1826);
-      expect(result.packetsReceived).toBe(98179);
+      expect(result.packetsReceived).toBe(98179 - 1826);
 
       // These values are specific to UDP tests - retransmits don't apply to UDP
       expect(result.retransmits).toBe(0);
@@ -66,12 +66,11 @@ describe("extractIperfResults", () => {
 
   describe("Handling different formats", () => {
     it("should handle newer format (Mac) correctly", () => {
-      // For UDP tests with newer format, we should use sum.bits_per_second
       const result = extractIperfResults(iperfUdpMacResult, true);
 
-      // In Mac version for UDP, should get bandwidth from sum (not sum_received)
+      // sum is what was sent, sum_received what arrived
       expect(result.bitsPerSecond).toBe(
-        iperfUdpMacResult.end.sum.bits_per_second,
+        iperfUdpMacResult.end.sum_received.bits_per_second,
       );
       expect(result.jitterMs).toBe(iperfUdpMacResult.end.sum.jitter_ms);
     });
@@ -80,9 +79,11 @@ describe("extractIperfResults", () => {
       // Verify the older format is handled properly
       const result = extractIperfResults(iperfUdpUbuntuResult, true);
 
-      // In Ubuntu version, everything comes from sum
-      expect(result.bitsPerSecond).toBe(
-        iperfUdpUbuntuResult.end.sum.bits_per_second,
+      // everything comes from sum, which counts the lost packets as sent
+      const { bits_per_second, lost_percent } = iperfUdpUbuntuResult.end.sum;
+      expect(result.bitsPerSecond).toBeCloseTo(
+        bits_per_second * (1 - lost_percent / 100),
+        0,
       );
       expect(result.jitterMs).toBe(iperfUdpUbuntuResult.end.sum.jitter_ms);
     });
