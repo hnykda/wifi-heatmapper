@@ -223,10 +223,14 @@ Nothing here needs to change for a release. The tap's `update.yml` workflow runs
 daily (or by hand), reads the latest *published* release (drafts and
 prereleases are ignored), downloads both `.dmg`s, rewrites the version and
 checksums with `brew bump-cask-pr`, runs `brew style` and `brew audit`, and
-commits. It uses only the tap's own `GITHUB_TOKEN`. To update the tap the moment
-a release is published, see "Updating right after a release" in the tap's
-README (an optional `HOMEBREW_TAP_TOKEN` secret and a `release: published`
-job); it is not set up.
+commits. It uses only the tap's own `GITHUB_TOKEN`.
+
+`.github/workflows/homebrew.yml` also starts the tap's workflow the moment a
+release is published. It enables that workflow first, because GitHub disables
+scheduled workflows after 60 days without a commit in the repository. It
+needs the `HOMEBREW_TAP_TOKEN` secret: a fine-grained personal access token
+for `hnykda/homebrew-tap` only, with **Actions: read and write**. Without the
+secret it only warns, and the tap relies on its daily run.
 
 The cask does not strip the quarantine flag: Homebrew quarantines cask
 downloads so Gatekeeper still checks them, and has dropped `--no-quarantine`.

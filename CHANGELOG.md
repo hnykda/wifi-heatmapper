@@ -2,6 +2,28 @@
 
 _This section follows the precepts of [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) so that future readers can understand the state and evolution of the project._
 
+## Version 1.0.1 - 2026-12-27
+
+### Added
+
+* **The survey bar shows the access point of the last measurement**
+  ([#168](https://github.com/hnykda/wifi-heatmapper/pull/168), thanks
+  @robmv), next to its time, in the same colour as in the points table.
+
+### Fixed
+
+* **Long access point names are readable in an access point's details**
+  ([#170](https://github.com/hnykda/wifi-heatmapper/issues/170), thanks
+  @robmv and @BalderSKY). They wrap instead of being cut off.
+* **Browsers no longer fill a saved password into the sudo password**
+  ([#169](https://github.com/hnykda/wifi-heatmapper/pull/169), thanks
+  @robmv) each time Settings is opened.
+* **The Docker command in the guide** mounted `./datas` instead of `./data`
+  ([#167](https://github.com/hnykda/wifi-heatmapper/pull/167), thanks
+  @robmv).
+* **Homebrew was stuck on 0.7.0.** The cask now declares its minimum macOS
+  version (13, Ventura), so `brew upgrade` finds new versions again.
+
 ## Version 1.0.0 - 2026-11-28
 
 ### Added
