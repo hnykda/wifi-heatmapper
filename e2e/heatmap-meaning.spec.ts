@@ -112,7 +112,7 @@ test("speed colours don't depend on the best spot; low loss is green", async ({
 
   await page.getByLabel("Fixed-rate download (UDP)", { exact: true }).click();
   await expect(page.getByLabel("Packets received")).toHaveCount(0);
-  await page.getByLabel("Lost packets (%)").click();
+  await page.getByRole("checkbox", { name: "Lost packets (%)" }).click();
   const lost = "udpDownload-packetLoss";
   expect(await coloursOf(page, lost)).toEqual(["green", "green", "red"]);
 
@@ -222,13 +222,17 @@ test("the choices stay per survey while the page is open", async ({ page }) => {
   const speed = page.getByLabel("Download speed", { exact: true });
   const legend = page.getByRole("switch", { name: /Signal legend/ });
   await speed.click();
-  await page.getByLabel("Resent data (retransmits)").click();
+  await page
+    .getByRole("checkbox", { name: "Resent data (retransmits)" })
+    .click();
   await legend.click();
 
   await gotoTab(page, "points");
   await gotoTab(page, "heatmaps");
   await expect(speed).toBeChecked();
-  await expect(page.getByLabel("Resent data (retransmits)")).toBeChecked();
+  await expect(
+    page.getByRole("checkbox", { name: "Resent data (retransmits)" }),
+  ).toBeChecked();
   await expect(legend).not.toBeChecked();
   await expect(
     page.getByTestId("heatmap-tcpDownload-retransmits"),
