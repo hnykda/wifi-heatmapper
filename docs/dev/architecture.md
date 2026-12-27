@@ -249,6 +249,10 @@ at a time.
   matched from the message). `POST /api/start-task?action=save-no-signal`
   with its `{ jobId }` then saves the spot with signal 0% and RSSI 0,
   which means "no reading" everywhere; `isNoSignal()` recognises it.
+* `POST /api/surveys/<name>/comparison` keeps every point's reading as its
+  `before` (_lib/survey-ops.ts_ `setComparison()`), `DELETE` forgets them.
+  Measuring a point again leaves `before` in place; _lib/comparison.ts_
+  compares the two for the Heat maps tab.
 * `GET /api/events` is a server-sent event stream. Every open stream (one
   per tab) gets every event: the job keeps a set of listeners. Connecting
   changes nothing about a running job; a stream that connects while one
