@@ -158,6 +158,12 @@ shown instead of the id in the details, the points table and the CSV; the
 id stays as it is. The measured values can't be edited: a point shows what
 was measured.
 
+**Measure a point again** after you moved a router or when a reading looks
+wrong: stand at the point, click its dot, then **Measure again**. The new
+reading replaces the old one; the point keeps its name, its place and
+whether it is used in the heat maps. If you cancel or the measurement
+fails, the old reading stays.
+
 **Mark your access points.** Click **Add access point**, then click
 where the router or mesh node is. A dark square with an icon marks it,
 here and on every heat map, so you can compare where the access points

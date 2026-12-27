@@ -1,7 +1,8 @@
 /**
  * start-task API - /api/start-task?action=... (see lib/measurement-job.ts)
- * - POST action=start  { survey, x, y, settings } -> { jobId, job };
- *        409 { error, jobId, job } while another measurement runs
+ * - POST action=start  { survey, x, y, settings, pointId? } -> { jobId, job };
+ *        409 { error, jobId, job } while another measurement runs. With
+ *        pointId that point is measured again: its reading is replaced
  * - POST action=stop   { jobId? } -> { stopped }; stops that job (or the
  *        running one) at once, killing a running iperf3
  * - GET  action=status&id=<jobId> -> the job (404 if unknown);
@@ -46,7 +47,7 @@ export async function POST(req: NextRequest) {
   if (action === "start") {
     const body = await readBody(req, startTaskSchema);
     if (!body.ok) return body.response;
-    const { survey, x, y } = body.data;
+    const { survey, x, y, pointId } = body.data;
     // a start without a password (an MCP agent's) uses the one the
     // Settings tab gave the server, if any (lib/sudo-session.ts)
     const settings = {
@@ -57,7 +58,13 @@ export async function POST(req: NextRequest) {
     logger.debug(
       `action=start: ${survey} (${x}, ${y}) ${JSON.stringify(loggable)}`,
     );
-    const started = await startMeasurement({ survey, x, y, settings });
+    const started = await startMeasurement({
+      survey,
+      x,
+      y,
+      pointId,
+      settings,
+    });
     if (!started.ok) {
       return NextResponse.json(
         {

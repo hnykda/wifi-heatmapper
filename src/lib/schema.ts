@@ -797,6 +797,8 @@ export const startTaskSchema = z.strictObject({
   survey: z.string().trim().min(1),
   x: finite.min(0),
   y: finite.min(0),
+  // measure this point again: the reading replaces the one it has
+  pointId: z.string().min(1).optional(),
   settings: z.object({
     // missing: derived from the server (localhost or empty = signal only)
     measureSpeed: z.boolean().optional(),

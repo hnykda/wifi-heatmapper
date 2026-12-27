@@ -32,6 +32,7 @@ export interface WatchedJob {
   survey: string;
   x: number;
   y: number;
+  replaces?: string; // the point being measured again
 }
 
 export interface MeasurementView {
@@ -90,12 +91,13 @@ async function requestStart(
   x: number,
   y: number,
   settings: PartialHeatmapSettings,
+  pointId?: string,
 ): Promise<{ jobId: string } | { error: string }> {
   try {
     const res = await fetch("/api/start-task?action=start", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ survey, x, y, settings }),
+      body: JSON.stringify({ survey, x, y, settings, pointId }),
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok || typeof body?.jobId !== "string") {
@@ -166,6 +168,7 @@ export function useMeasurement(
           survey: event.survey,
           x: event.x ?? 0,
           y: event.y ?? 0,
+          replaces: event.replaces,
         },
         phase: "running",
       };
@@ -251,13 +254,21 @@ export function useMeasurement(
     return () => clearInterval(timer);
   }, [jobId, active, apply]);
 
+  /** Measure at a spot; with pointId, measure that point again. */
   const start = async (
     x: number,
     y: number,
     settings: PartialHeatmapSettings,
+    pointId?: string,
   ) => {
     if (isActive(viewRef.current.phase)) return;
-    const job: WatchedJob = { id: null, survey: surveyRef.current, x, y };
+    const job: WatchedJob = {
+      id: null,
+      survey: surveyRef.current,
+      x,
+      y,
+      replaces: pointId,
+    };
     const starting: MeasurementView = {
       ...IDLE,
       job,
@@ -276,7 +287,7 @@ export function useMeasurement(
       viewRef.current = next;
       setView(next);
     };
-    const answer = await requestStart(job.survey, x, y, settings);
+    const answer = await requestStart(job.survey, x, y, settings, pointId);
     if ("error" in answer) return fail(answer.error);
     if (viewRef.current.job !== job) return; // dismissed meanwhile
     if (viewRef.current.phase === "cancelled") {

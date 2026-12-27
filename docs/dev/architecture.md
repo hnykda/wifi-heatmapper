@@ -221,7 +221,9 @@ at a time.
 * `POST /api/start-task?action=start` with `{ survey, x, y, settings }`
   starts one for that spot and answers `{ jobId }`, or 409 (with the
   running job's id) while another measures or saves. A job that was just
-  cancelled gets a few seconds to finish stopping first.
+  cancelled gets a few seconds to finish stopping first. With `pointId`
+  that point is measured again: `replaceReading()` swaps its reading and
+  keeps the rest; if the point is gone by then, the job ends in `error`.
 * The job runs `runSurveyTests()` (_lib/iperfRunner.ts_) with the job's
   `AbortSignal`. The signal is passed to every command it runs, so
   `POST /api/start-task?action=stop` with `{ jobId }` kills a running

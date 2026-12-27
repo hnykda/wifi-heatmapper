@@ -530,8 +530,22 @@ export default function ClickableFloorplan() {
     const job = measurement.job;
     if (!job) return;
     updateSettings({ sudoerPassword: password });
-    void measurement.start(job.x, job.y, measureOptions(password));
+    void measurement.start(
+      job.x,
+      job.y,
+      measureOptions(password),
+      job.replaces,
+    );
   };
+
+  /** Measure a point again: the server replaces its reading. */
+  const measureAgain = (point: SurveyPoint) =>
+    void measurement.start(
+      point.x,
+      point.y,
+      measureOptions(settings.sudoerPassword),
+      point.id,
+    );
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!image || placing) return;
@@ -601,7 +615,7 @@ export default function ClickableFloorplan() {
     const px = Math.min(cw, Math.max(0, at.x));
     const py = Math.min(ch, Math.max(0, at.y));
     const POPUP_W = selectedAp ? 320 : 288; // w-80, w-72
-    const POPUP_H = selectedAp ? 470 : 260;
+    const POPUP_H = selectedAp ? 470 : 300;
     const GAP = selectedAp ? 30 : 14; // clear of the marker and its name
     const flipX = px + GAP + POPUP_W > cw && px - GAP - POPUP_W >= 0;
     const top = Math.min(Math.max(8, py - 40), Math.max(8, ch - POPUP_H));
@@ -720,6 +734,8 @@ export default function ClickableFloorplan() {
                     point={selectedPoint}
                     settings={settings}
                     surveyPointActions={surveyPointActions}
+                    measuring={measuring}
+                    onMeasureAgain={measureAgain}
                     onClose={() => select(null)}
                   />
                 )}
