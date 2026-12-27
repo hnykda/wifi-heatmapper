@@ -284,8 +284,9 @@ By default, signal strength uses a 0–100% scale. Speed is red below 5 Mbps,
 yellow up to 25 and green from there, and the green gets darker towards 1000
 Mbps, whatever your fastest spot is (see
 [what the speed colours mean](how-it-works.md#what-the-speed-colours-mean)).
-Jitter, lost packets and retransmits run from 0, green, to the map's maximum,
-red.
+Jitter runs from 0, green, to 90 ms, red, and lost packets from 0 to 5%;
+values above that are red too. Retransmits run from 0 to the map's maximum,
+or to 100 if that is lower.
 
 The **Speed** maps (download speed, upload speed and the fixed-rate UDP
 tests) appear once at least one point has a speed reading. Until then a line
@@ -327,8 +328,8 @@ Under **Colour scales** (folded away until you open it), turn on a fixed scale f
 **Lower** and **Upper** values. Each map has independent bounds: download,
 upload and the two fixed-rate (UDP) tests do not share ranges, even for the
 same parameter. Signal strength has its own range too. The first time you
-enable a fixed scale, it starts from 0 to that map's maximum (0–100% for
-signal, 0–50 dB for signal-to-noise ratio). While a
+enable a fixed scale, it starts from the map's automatic range (for speed,
+from 0 to the map's maximum). While a
 field is empty or invalid, the last valid range stays active. Use identical ranges in your before and after
 surveys to compare them. Ranges are saved with each survey.
 

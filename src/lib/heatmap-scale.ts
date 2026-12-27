@@ -20,6 +20,21 @@ export function heatmapKey(
 /** Automatic SNR range in dB: 0 (unusable) to 50 (excellent). */
 export const SNR_RANGE: HeatmapRange = { min: 0, max: 50 };
 
+/**
+ * Automatic ranges where low is good. They don't follow the worst spot, or
+ * 0.05% loss would be red in a good survey and 10% green next to a dead spot.
+ * With the default colours, green ends at about 45% of the range: 40 ms and
+ * 2%, the most Zoom recommends for calls
+ * (developers.zoom.us/docs/rtms/latency-targets). Red starts at 60%.
+ */
+export const JITTER_RANGE: HeatmapRange = { min: 0, max: 90 };
+export const PACKET_LOSS_RANGE: HeatmapRange = { min: 0, max: 5 };
+/**
+ * Retransmits are a count without a published limit. The range ends at the
+ * map's maximum, but not below this, so a handful doesn't look bad.
+ */
+export const RETRANSMITS_MIN_MAX = 100;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -64,7 +79,7 @@ function isFixed(
   return scale?.enabled === true && isValidHeatmapRange(scale, property);
 }
 
-/** The fixed range, or 0 to the largest value, in raw measurement units. */
+/** The fixed range, or the automatic one, in raw measurement units. */
 export function resolveHeatmapRange(
   property: HeatmapProperty,
   values: number[],
@@ -76,9 +91,11 @@ export function resolveHeatmapRange(
   }
   if (property === "signalStrength") return { min: 0, max: 100 };
   if (property === "snr") return { ...SNR_RANGE };
+  if (property === "jitterMs") return { ...JITTER_RANGE };
+  if (property === "packetLoss") return { ...PACKET_LOSS_RANGE };
   const max = values.reduce(
     (max, value) => (Number.isFinite(value) ? Math.max(max, value) : max),
-    0,
+    property === "retransmits" ? RETRANSMITS_MIN_MAX : 0,
   );
   return { min: 0, max: max > 0 ? max : 1 };
 }

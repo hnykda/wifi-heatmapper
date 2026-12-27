@@ -9,6 +9,14 @@ import { isPercentage, isValidHeatmapRange } from "@/lib/heatmap-scale";
 import { Switch } from "./ui/switch";
 import { Input } from "./ui/input";
 
+const automaticText: Partial<Record<HeatmapProperty, string>> = {
+  signalStrength: "Default: 0–100%.",
+  snr: "Default: 0–50 dB.",
+  jitterMs: "Default: 0–90 ms. Green up to about 40.",
+  packetLoss: "Default: 0–5%. Green up to about 2.",
+  retransmits: "Automatic: 0 to this map's maximum, at least 100.",
+};
+
 export function HeatmapScaleControl({
   mapKey,
   property,
@@ -116,13 +124,10 @@ export function HeatmapScaleControl({
         </div>
       ) : (
         <p className="text-xs text-muted-foreground">
-          {property === "signalStrength"
-            ? "Default: 0–100%."
-            : property === "snr"
-              ? "Default: 0–50 dB."
-              : speedScale
-                ? "Automatic: red below 5 Mbps, green from 25."
-                : "Automatic: 0 to this map's maximum."}
+          {speedScale
+            ? "Automatic: red below 5 Mbps, green from 25."
+            : (automaticText[property] ??
+              "Automatic: 0 to this map's maximum.")}
         </p>
       )}
     </div>

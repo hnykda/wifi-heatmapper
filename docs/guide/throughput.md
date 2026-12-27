@@ -108,9 +108,9 @@ come from.
 
 ## Comparing before and after
 
-Speed and signal maps use the same colours in every survey, so before and
-after compare as they are. For a finer comparison, or for jitter, lost
-packets and retransmits, use **Colour scales** on the **Heat maps** tab to fix the lower and upper
+All maps except retransmits use the same colours in every survey, so before
+and after compare as they are. For a finer comparison, or for retransmits,
+use **Colour scales** on the **Heat maps** tab to fix the lower and upper
 value of each map, for example download speed 0–500 Mbps and fixed-rate
 upload jitter 0–20 ms. Use the same ranges in your before and after surveys
 (say, before and after adding a mesh node) and the colours mean the same

@@ -94,12 +94,26 @@ describe("heat map scales", () => {
     expect(raw).toEqual({ min: 0, max: 500e6 });
   });
 
-  it.each<HeatmapProperty>([
-    "bitsPerSecond",
-    "jitterMs",
-    "packetLoss",
-    "retransmits",
-  ])(
+  it("jitter and lost packets have a range of their own", () => {
+    for (const values of [[], [0.05], [80, 400]]) {
+      expect(resolveHeatmapRange("jitterMs", values)).toEqual({
+        min: 0,
+        max: 90,
+      });
+      expect(resolveHeatmapRange("packetLoss", values)).toEqual({
+        min: 0,
+        max: 5,
+      });
+    }
+  });
+
+  it("retransmits follow the maximum, but not below 100", () => {
+    expect(resolveHeatmapRange("retransmits", []).max).toBe(100);
+    expect(resolveHeatmapRange("retransmits", [3, 12]).max).toBe(100);
+    expect(resolveHeatmapRange("retransmits", [3, 840]).max).toBe(840);
+  });
+
+  it.each<HeatmapProperty>(["bitsPerSecond"])(
     "uses a positive one-unit fallback for %s without usable data",
     (property) => {
       for (const values of [[], [0, 0], [-5, -1], [NaN, Infinity, -Infinity]]) {
@@ -163,7 +177,7 @@ describe("heat map scales", () => {
   it("falls back to automatic for invalid enabled bounds", () => {
     expect(
       resolveHeatmapRange("jitterMs", [15], { enabled: true, min: 10, max: 5 }),
-    ).toEqual({ min: 0, max: 15 });
+    ).toEqual({ min: 0, max: 90 });
   });
 
   it("rejects signal above 100%, overflowing and collapsed converted bounds", () => {
@@ -336,8 +350,8 @@ describe("colours", () => {
     "%s: low is green, high is red, also with a fixed scale",
     (property) => {
       const g = defaultGradient();
-      expect(colourOf(0, property, [0, 10], g)).toBe(GREEN);
-      expect(colourOf(10, property, [0, 10], g)).toBe(RED);
+      expect(colourOf(0, property, [0, 100], g)).toBe(GREEN);
+      expect(colourOf(100, property, [0, 100], g)).toBe(RED);
       expect(colourOf(0, property, [0, 0], g)).toBe(GREEN); // nothing lost
       const fixed = { min: 0, max: 50, enabled: true };
       expect(resolveColourScale(property, [10], g, fixed).ticks).toEqual([
@@ -347,6 +361,18 @@ describe("colours", () => {
       expect(colourOf(50, property, [10], g, fixed)).toBe(RED);
     },
   );
+
+  it("jitter and loss: the limits for calls, whatever the worst spot is", () => {
+    const g = defaultGradient();
+    for (const worst of [0.05, 60]) {
+      const loss = (v: number) => colourOf(v, "packetLoss", [worst], g);
+      expect([0.05, 2].map(loss)).toEqual([GREEN, GREEN]);
+      expect([3.1, 10, 60].map(loss)).toEqual([RED, RED, RED]);
+      const jitter = (v: number) => colourOf(v, "jitterMs", [worst], g);
+      expect([1, 40].map(jitter)).toEqual([GREEN, GREEN]);
+      expect([56, 200].map(jitter)).toEqual([RED, RED]);
+    }
+  });
 
   it("signal and noise ratio are unchanged", () => {
     const g = defaultGradient();

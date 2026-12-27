@@ -100,7 +100,7 @@ test("speed colours don't depend on the best spot; low loss is green", async ({
 }) => {
   await openSurvey(page, [
     { label: "Desk", signal: 90, mbps: 850, lost: 0 },
-    { label: "Sofa", signal: 80, mbps: 60, lost: 100 },
+    { label: "Sofa", signal: 80, mbps: 60, lost: 15 },
     { label: "Bed", signal: 70, mbps: 10, lost: 500 },
   ]);
   await page.getByLabel("Download speed", { exact: true }).click();
@@ -121,10 +121,10 @@ test("speed colours don't depend on the best spot; low loss is green", async ({
   const scale = page.getByTestId(`scale-${lost}`);
   await scale.getByRole("switch").click();
   const label = "Fixed-rate download (UDP): lost packets (%)";
-  await expect(scale.getByLabel(`${label} upper value`)).toHaveValue("50");
+  await expect(scale.getByLabel(`${label} upper value`)).toHaveValue("5");
   await scale.getByLabel(`${label} upper value`).fill("101");
   await expect(scale.getByRole("alert")).toContainText("100 or less");
-  await scale.getByLabel(`${label} upper value`).fill("10");
+  await scale.getByLabel(`${label} upper value`).fill("1");
   await expect
     .poll(() => coloursOf(page, lost))
     .toEqual(["green", "red", "red"]);

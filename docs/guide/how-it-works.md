@@ -125,7 +125,12 @@ A [fixed scale](using-the-app.md#heat-maps) or colours you changed yourself
 replace this scale: the colours are then spread evenly over the map's range.
 
 On the jitter, lost packets and retransmits maps low is good, so there 0 is
-green and high values are red.
+green and high values are red. Jitter is green up to about 40 ms and lost
+packets up to about 2%, the most
+[Zoom](https://developers.zoom.us/docs/rtms/latency-targets/) recommends for
+calls; from about 55 ms and 3% they are red. There is no such limit for
+retransmits: that map runs from 0 to its highest value, or to 100 if that is
+lower.
 
 ## How the heat map is drawn
 
