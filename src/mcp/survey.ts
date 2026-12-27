@@ -12,7 +12,7 @@ import type {
   SurveyPoint,
 } from "../lib/types";
 import { apNameFor, formatApPattern } from "../lib/apName";
-import { accessPointName } from "../lib/access-points";
+import { accessPointName, withMarkerNames } from "../lib/access-points";
 import {
   hasScans,
   networkName,
@@ -143,8 +143,18 @@ export interface AccessPointLocation {
   note: string | null;
   /** router, wifi (mesh node or extender) or tower (outdoor) */
   icon: string;
-  /** the BSSIDs named after it, as MAC addresses or "…-*" prefixes */
+  /** the BSSIDs it broadcasts or that have its name, as MAC addresses or "…-*" prefixes */
   bssids: string[];
+}
+
+/** Access point names, from Settings and from the markers. */
+export function namesOf(
+  survey:
+    | { apMapping?: ApMapping[]; accessPoints?: AccessPoint[] }
+    | null
+    | undefined,
+): ApMapping[] {
+  return withMarkerNames(survey?.apMapping, survey?.accessPoints);
 }
 
 export function describeAccessPoints(
@@ -159,9 +169,14 @@ export function describeAccessPoints(
       y: round(ap.y),
       note: ap.note ?? null,
       icon: ap.icon ?? "router",
-      bssids: apMapping
-        .filter((row) => row.apName === name)
-        .map((row) => formatApPattern(row.macAddress)),
+      bssids: [
+        ...new Set([
+          ...(ap.bssids ?? []).map(formatApPattern),
+          ...apMapping
+            .filter((row) => row.apName === name)
+            .map((row) => formatApPattern(row.macAddress)),
+        ]),
+      ],
     };
   });
 }

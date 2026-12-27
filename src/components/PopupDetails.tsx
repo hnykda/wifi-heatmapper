@@ -7,6 +7,7 @@ import {
   SurveyPointActions,
 } from "@/lib/types";
 import { formatMacAddress, snrOf, validNoise } from "@/lib/utils";
+import { withMarkerNames } from "@/lib/access-points";
 import { apHues, apKeyFor, apNameFor } from "@/lib/apName";
 import { ApChip } from "./ApChip";
 import { pointName } from "@/lib/point-label";
@@ -38,7 +39,8 @@ const PopupDetails: React.FC<PopupDetailsProps> = ({
   if (!point) return null;
 
   const wifi = point.wifiData;
-  const apName = apNameFor(wifi?.bssid, settings.apMapping);
+  const apMapping = withMarkerNames(settings.apMapping, settings.accessPoints);
+  const apName = apNameFor(wifi?.bssid, apMapping);
   const color = objectToRGBAString({
     ...getColorAt(wifi.signalStrength / 100, settings.gradient),
     a: 1,
@@ -63,8 +65,8 @@ const PopupDetails: React.FC<PopupDetailsProps> = ({
           key="ap"
           hue={apHues(
             settings.surveyPoints.map((p) => p.wifiData.bssid),
-            settings.apMapping,
-          ).get(apKeyFor(wifi.bssid, settings.apMapping))}
+            apMapping,
+          ).get(apKeyFor(wifi.bssid, apMapping))}
           mono={!apName}
         >
           {apName ?? formatMacAddress(wifi.bssid)}
@@ -146,8 +148,7 @@ const PopupDetails: React.FC<PopupDetailsProps> = ({
             {point.nearby.map((n) => (
               <li key={n.bssid} className="flex justify-between gap-2">
                 <span className="truncate">
-                  {apNameFor(n.bssid, settings.apMapping) ??
-                    networkName(n.ssid)}
+                  {apNameFor(n.bssid, apMapping) ?? networkName(n.ssid)}
                 </span>
                 <span className="shrink-0 text-muted-foreground">
                   {n.band ? `${n.band} GHz · ` : ""}

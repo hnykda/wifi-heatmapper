@@ -4,6 +4,7 @@
  * browser applies the same ones to its copy so the change shows at once,
  * then takes whatever the server answers.
  */
+import { withMarkerNames } from "./access-points";
 import type {
   HeatmapKey,
   HeatmapRanges,
@@ -79,10 +80,19 @@ export function copySettings<T extends SurveyDocument>(
   const next: T = { ...target };
   for (const part of parts) {
     for (const key of COPY_PARTS[part]) {
-      (next as Record<string, unknown>)[key] = structuredClone(source[key]);
+      (next as Record<string, unknown>)[key] = structuredClone(
+        copied(source, key),
+      );
     }
   }
   return next;
+}
+
+/** The value to copy: names include the ones from access point markers. */
+function copied(survey: SurveyDocument, key: keyof SurveyDocument) {
+  return key === "apMapping"
+    ? withMarkerNames(survey.apMapping, survey.accessPoints)
+    : survey[key];
 }
 
 /** true if every setting in `part` is the same in both surveys. */
@@ -92,7 +102,7 @@ export function samePart(
   part: CopyPart,
 ): boolean {
   return COPY_PARTS[part].every(
-    (key) => JSON.stringify(a[key]) === JSON.stringify(b[key]),
+    (key) => JSON.stringify(copied(a, key)) === JSON.stringify(copied(b, key)),
   );
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { withMarkerNames } from "@/lib/access-points";
 import * as Tabs from "@radix-ui/react-tabs";
 import { useEffect, useState } from "react";
 import { FlaskConical } from "lucide-react";
@@ -143,7 +144,10 @@ export default function AppShell() {
           <PointsTable
             data={settings.surveyPoints}
             surveyPointActions={surveyPointActions}
-            apMapping={settings.apMapping}
+            apMapping={withMarkerNames(
+              settings.apMapping,
+              settings.accessPoints,
+            )}
           />
         </Tabs.Content>
       </main>

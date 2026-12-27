@@ -24,7 +24,12 @@ import type {
   MeasurementJobStatus,
   SurveyPoint,
 } from "../lib/types";
-import { describePoint, describeScanEntry, type PointRecord } from "./survey";
+import {
+  describePoint,
+  describeScanEntry,
+  namesOf,
+  type PointRecord,
+} from "./survey";
 
 export const SUDO_NEEDED =
   "This computer needs the sudo password to read Wi-Fi. Enter it once in the app's Settings (it stays in memory), then try again.";
@@ -243,7 +248,7 @@ export async function describeJob(
   // done: the app saved the point; read it back to describe it
   const survey = await client.survey(job.survey);
   const point = survey?.surveyPoints?.find((p) => p.id === job.pointId);
-  const record = point ? describePoint(point, survey?.apMapping) : null;
+  const record = point ? describePoint(point, namesOf(survey)) : null;
   return {
     isError: false,
     value: {
@@ -256,7 +261,7 @@ export async function describeJob(
         ? { speed: "not measured: this survey measures signal only" }
         : {}),
       ...(record ? { summary: plainResult(record), point: record } : {}),
-      ...describeScan(point, job, survey?.apMapping),
+      ...describeScan(point, job, namesOf(survey)),
       ...(!record
         ? { note: "Saved, but the point could not be read back." }
         : {}),

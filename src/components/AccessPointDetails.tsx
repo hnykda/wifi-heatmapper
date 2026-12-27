@@ -178,7 +178,8 @@ export default function AccessPointDetails({
 
 /**
  * The BSSIDs measured in this survey, to tick the ones this access point
- * broadcasts. A ticked one names its points after the access point.
+ * broadcasts. Points on a ticked one show the access point's name, unless
+ * Settings gives that BSSID a name of its own.
  */
 function BssidList({
   measured,
@@ -189,7 +190,7 @@ function BssidList({
   own: string;
   onLink: (bssid: string, linked: boolean) => void;
 }) {
-  const linked = measured.filter((m) => m.name === own).length;
+  const linked = measured.filter((m) => m.mine).length;
   return (
     <div className="space-y-1.5" data-testid="access-point-bssids">
       <div className="text-xs text-muted-foreground">
@@ -204,8 +205,6 @@ function BssidList({
         <>
           <ul className="max-h-44 space-y-0.5 overflow-y-auto">
             {measured.map((m) => {
-              const mine = m.name === own;
-              const elsewhere = m.name !== undefined && !mine;
               const id = `bssid-${m.bssid}`;
               const details = [
                 m.bands.length ? `${m.bands.join(" / ")} GHz` : null,
@@ -218,20 +217,11 @@ function BssidList({
                 <li key={m.bssid}>
                   <label
                     htmlFor={id}
-                    className={cn(
-                      "flex cursor-pointer items-start gap-2 rounded px-1.5 py-1 hover:bg-accent",
-                      m.byPrefix && "cursor-not-allowed opacity-70",
-                    )}
-                    title={
-                      m.byPrefix
-                        ? `Named "${m.name}" by a prefix in Settings`
-                        : undefined
-                    }
+                    className="flex cursor-pointer items-start gap-2 rounded px-1.5 py-1 hover:bg-accent"
                   >
                     <Checkbox
                       id={id}
-                      checked={mine}
-                      disabled={m.byPrefix}
+                      checked={m.mine}
                       onCheckedChange={(v) => onLink(m.bssid, v === true)}
                       className="mt-0.5"
                       data-testid="access-point-bssid"
@@ -243,7 +233,7 @@ function BssidList({
                       </span>
                       <span className="block break-words text-xs text-muted-foreground">
                         {details.join(" · ")}
-                        {elsewhere && ` · now "${m.name}"`}
+                        {m.name && ` · named "${m.name}"`}
                       </span>
                     </span>
                   </label>

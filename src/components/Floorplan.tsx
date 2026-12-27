@@ -31,8 +31,8 @@ import {
   linkBssid,
   measuredBssids,
   newAccessPoint,
-  renameInApMapping,
   servedBy,
+  withMarkerNames,
 } from "@/lib/access-points";
 import { useMeasurement } from "@/hooks/useMeasurement";
 import { useZoomPan } from "@/hooks/useZoomPan";
@@ -256,7 +256,6 @@ export default function ClickableFloorplan() {
   /* ---------- drawing ---------- */
 
   const selectedApId = selectedAp?.id ?? null;
-  const selectedApName = selectedAp ? accessPointName(selectedAp) : null;
 
   // The canvas is the frame, i.e. what is on screen, drawn at the device
   // pixel ratio for the current zoom and pan. Markers and labels stay sharp
@@ -287,12 +286,10 @@ export default function ClickableFloorplan() {
     const sizes = markerSizes(image.naturalWidth, fit, zoom);
     // A selected access point that broadcasts measured BSSIDs: the points
     // measured on others fade, so you see what it covers
-    const coverOf = selectedApName;
+    const coverOf = selectedAp;
     const fades =
       coverOf !== null &&
-      settings.surveyPoints.some((p) =>
-        servedBy(coverOf, p, settings.apMapping),
-      );
+      settings.surveyPoints.some((p) => servedBy(coverOf, p));
     for (const p of settings.surveyPoints) {
       drawPoint(
         ctx,
@@ -300,7 +297,7 @@ export default function ClickableFloorplan() {
         sizes,
         p.id === selectedId,
         settings.gradient,
-        fades && !servedBy(coverOf, p, settings.apMapping),
+        fades && !servedBy(coverOf, p),
       );
     }
     // access points on top: there are few, and they are what you look for
@@ -319,8 +316,7 @@ export default function ClickableFloorplan() {
     settings.accessPoints,
     apDrag,
     selectedApId,
-    selectedApName,
-    settings.apMapping,
+    selectedAp,
     frame.width,
     frame.height,
     scale,
@@ -420,51 +416,31 @@ export default function ClickableFloorplan() {
 
   /* ---------- access points ---------- */
 
-  /** Change a marker; a new name takes its BSSIDs' names with it. */
+  /** Change a marker. */
   const changeAccessPoint = (
     id: string,
     patch: Partial<Omit<AccessPoint, "id">>,
   ) =>
-    updateSettings((prev) => {
-      const old = prev.accessPoints.find((ap) => ap.id === id);
-      if (!old) return {};
-      const accessPoints = prev.accessPoints.map((ap) =>
+    updateSettings((prev) => ({
+      accessPoints: prev.accessPoints.map((ap) =>
         ap.id === id ? { ...ap, ...patch } : ap,
-      );
-      if (patch.name === undefined) return { accessPoints };
-      const from = accessPointName(old);
-      const othersWithOldName = prev.accessPoints.some(
-        (ap) => ap.id !== id && accessPointName(ap) === from,
-      );
-      return {
-        accessPoints,
-        apMapping: renameInApMapping(
-          prev.apMapping,
-          from,
-          accessPointName({ name: patch.name }),
-          othersWithOldName,
-        ),
-      };
-    });
+      ),
+    }));
 
-  /** Tick or untick a BSSID the marker broadcasts (its name in apMapping). */
+  /** Tick or untick a BSSID the marker broadcasts. */
   const linkAccessPointBssid = (id: string, bssid: string, linked: boolean) =>
-    updateSettings((prev) => {
-      const ap = prev.accessPoints.find((a) => a.id === id);
-      if (!ap) return {};
-      return {
-        apMapping: linkBssid(
-          prev.apMapping,
-          accessPointName(ap),
-          bssid,
-          linked,
-        ),
-      };
-    });
+    updateSettings((prev) => ({
+      accessPoints: linkBssid(prev.accessPoints, id, bssid, linked),
+    }));
 
   const removeAccessPoint = (id: string) => {
     updateSettings((prev) => ({
       accessPoints: prev.accessPoints.filter((ap) => ap.id !== id),
+      // its points keep the name they show
+      apMapping: withMarkerNames(
+        prev.apMapping,
+        prev.accessPoints.filter((ap) => ap.id === id),
+      ),
     }));
     select(null);
   };
@@ -728,6 +704,7 @@ export default function ClickableFloorplan() {
                       selectedAp,
                       settings.surveyPoints,
                       settings.apMapping,
+                      settings.accessPoints,
                     )}
                     onChange={(patch) =>
                       changeAccessPoint(selectedAp.id, patch)

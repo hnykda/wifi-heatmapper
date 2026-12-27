@@ -2,6 +2,30 @@
 
 _This section follows the precepts of [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) so that future readers can understand the state and evolution of the project._
 
+## Version 1.0.2 - 2026-12-27
+
+Fixes wrong numbers. Saved surveys are corrected when you open them, so
+**maps of surveys measured on Windows change colour**, usually for the worse:
+they looked better than the signal was.
+
+### Fixed
+
+* **Windows showed the signal as stronger than it was.** Windows has its own
+  percentage scale, which the app took for its own: -72 dBm showed as 56%
+  instead of 47%. Percentages now come from the dBm reading. Surveys measured
+  with the `netsh` fallback can't be corrected; measure those again.
+* **Fixed-rate (UDP) speed is what arrived**, not what was sent, so a spot
+  that loses packets no longer looks perfect. "Packets received" no longer
+  counts the lost ones.
+* **6 GHz networks showed as 2.4 or 5 GHz** on Linux, and on macOS when the
+  app reads Wi-Fi with `wdutil`. Points already measured keep the old band.
+* **Points along a corridor drew as small dots.** The automatic radius now
+  makes neighbouring points overlap.
+* **Ticking a BSSID on an access point marker keeps its name from Settings**
+  ([#171](https://github.com/hnykda/wifi-heatmapper/issues/171), thanks
+  @robmv), so each radio can have its own, such as "Office 5G". The marker
+  names only the ones without a name.
+
 ## Version 1.0.1 - 2026-12-27
 
 ### Added

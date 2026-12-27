@@ -108,8 +108,8 @@ are on the [Heat maps](#heat-maps) tab.
   address with `*` (for example `aa:bb:cc:dd:ee:*`) to name every BSSID that
   starts with it, such as the per-band BSSIDs of one access point. An exact
   MAC address wins over a prefix, and a longer prefix wins over a shorter one.
-  Ticking a BSSID in an access point marker's details on the Floor plan
-  tab adds it here under the marker's name.
+  A name set here wins over the name of an access point marker, so each
+  radio of a marker can have its own ("Office 5G").
 * **Usage counts** – turns the anonymous usage counts (installs, app starts,
   number of measurements) on or off for this computer, shows the exact event
   that is sent and when the last one went out, and says why they are off if
@@ -179,10 +179,10 @@ are with the coverage you measured. Click the marker to:
   your network that no point was connected to, ordered by where each was
   heard best.
 
-Ticking a BSSID adds it to [Access point names](#settings) under the
-marker's name, and renaming the marker renames those. Removing a marker
-keeps the names. A BSSID named by a prefix (ending in `*`) is shown but
-changed only in Settings.
+A BSSID that has a name in [Access point names](#settings), such as
+"Office 5G", keeps it when you tick it; the list shows that name. Renaming
+the marker renames the points that show its name. Removing a marker moves
+its name to Access point names, so its points keep it.
 
 Drag a marker to move it, or click **Remove** in its details. Escape
 cancels placing one. A marker is only a pin: it takes no measurement and

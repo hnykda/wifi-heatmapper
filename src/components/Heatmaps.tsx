@@ -48,6 +48,7 @@ import HeatmapModal from "./HeatmapModal";
 import { hasSpeedData } from "@/lib/measurement-mode";
 import { labelFontSize, pointValueText } from "@/lib/heatmap-label";
 import { accessPointName, drawAccessPointMarker } from "@/lib/access-points";
+import { withMarkerNames } from "@/lib/access-points";
 import { apNameFor } from "@/lib/apName";
 import {
   hasScans,
@@ -217,7 +218,10 @@ export function Heatmaps() {
   // Scans of every access point in range, if the survey made any
   const anyScans = hasScans(points);
   const networks = useMemo(() => scannedNetworks(points), [points]);
-  const apMapping = settings.apMapping;
+  const apMapping = useMemo(
+    () => withMarkerNames(settings.apMapping, settings.accessPoints),
+    [settings.apMapping, settings.accessPoints],
+  );
 
   const [heatmaps, setHeatmaps] = useState<Partial<Record<string, Rendered>>>(
     {},

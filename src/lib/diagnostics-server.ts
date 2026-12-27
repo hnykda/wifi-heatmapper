@@ -95,6 +95,7 @@ async function readSurvey(name: string): Promise<SurveyFacts | null> {
           ...(p.nearby ?? []).map((n) => n.bssid),
         ]),
         ...data.apMapping.map((m) => m.macAddress),
+        ...data.accessPoints.flatMap((ap) => ap.bssids ?? []),
       ],
       hosts: data.iperfServerAdrs ? [data.iperfServerAdrs] : [],
     };

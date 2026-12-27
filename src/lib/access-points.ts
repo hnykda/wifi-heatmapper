@@ -4,12 +4,10 @@
  * an icon. They are for reference only and never feed a heat map. No Zod
  * here, so the browser can use it (the schemas are in schema.ts).
  *
- * A marker's name is an access point name: the BSSIDs it broadcasts are
- * the rows of the survey's access point names (apMapping) under that name.
- * So linking a BSSID to a marker names every point measured on it, in the
- * details, the points table, the CSV and MCP, and renaming the marker
- * renames them. Names without a marker, and prefixes ("9E-05-D6-96-E8-*"),
- * are still edited in Settings.
+ * A marker lists the BSSIDs it broadcasts. Points measured on one of them
+ * show the marker's name, unless Settings names that BSSID ("Office 5G"):
+ * a name from Settings always wins, so ticking never overwrites one (#171).
+ * withMarkerNames() applies that rule for everything that shows names.
  */
 import { apNameFor } from "./apName";
 import type { AccessPoint, ApMapping, SurveyPoint } from "./types";
@@ -19,6 +17,8 @@ import { normalizeMacAddress } from "./utils";
 export const ACCESS_POINT_NAME_MAX = 60;
 /** Longest note, in characters, after trimming. */
 export const ACCESS_POINT_NOTE_MAX = 500;
+/** Most BSSIDs one marker can have. */
+export const ACCESS_POINT_BSSIDS_MAX = 64;
 /** Most markers one survey can have. */
 export const ACCESS_POINTS_MAX = 100;
 
@@ -72,25 +72,32 @@ export interface MeasuredBssid {
   distance: number;
   /** points whose scan heard it (only when the survey scans) */
   heard?: number;
-  /** the name it has now (from a marker or Settings), if any */
+  /** this marker broadcasts it */
+  mine: boolean;
+  /** the name it has in Settings, else the other marker it is ticked on */
   name?: string;
-  /** named only by a prefix row ("…-*"), which only Settings can change */
-  byPrefix: boolean;
-}
-
-/** The exact (not prefix) access point name row for a BSSID, if any. */
-function exactRow(
-  apMapping: readonly ApMapping[],
-  bssid: string,
-): ApMapping | undefined {
-  return apMapping.find(
-    (row) => normalizeMacAddress(row.macAddress.trim()) === bssid,
-  );
 }
 
 /**
- * Every BSSID measured in the survey, for the marker `ap`: the ones named
- * after it first, then the rest, nearest first. The nearest are most
+ * The survey's access point names with the markers' added: each BSSID a
+ * marker broadcasts that has no name in Settings gets the marker's.
+ */
+export function withMarkerNames(
+  apMapping: readonly ApMapping[] | undefined,
+  accessPoints: readonly AccessPoint[] | undefined,
+): ApMapping[] {
+  const names = [...(apMapping ?? [])];
+  const fromMarkers = (accessPoints ?? []).flatMap((ap) =>
+    (ap.bssids ?? [])
+      .filter((bssid) => apNameFor(bssid, names) === undefined)
+      .map((macAddress) => ({ apName: accessPointName(ap), macAddress })),
+  );
+  return [...names, ...fromMarkers];
+}
+
+/**
+ * Every BSSID measured in the survey, for the marker `ap`: the ones ticked
+ * on it first, then the rest, nearest first. The nearest are most
  * likely the ones it broadcasts.
  *
  * With scans (nearby-networks.ts), the radios of the networks the survey
@@ -101,7 +108,14 @@ export function measuredBssids(
   ap: AccessPoint,
   points: readonly SurveyPoint[],
   apMapping: readonly ApMapping[],
+  accessPoints: readonly AccessPoint[] = [],
 ): MeasuredBssid[] {
+  const mine = new Set(ap.bssids);
+  // its own name is no news in its own list
+  const names = withMarkerNames(
+    apMapping,
+    accessPoints.filter((other) => other.id !== ap.id),
+  );
   const byBssid = new Map<
     string,
     MeasuredBssid & {
@@ -117,15 +131,14 @@ export function measuredBssids(
   const entryFor = (bssid: string, distance: number) => {
     let entry = byBssid.get(bssid);
     if (!entry) {
-      const name = apNameFor(bssid, apMapping as ApMapping[]);
       entry = {
         bssid,
         ssid: "",
         bands: [],
         points: 0,
         distance,
-        name,
-        byPrefix: name !== undefined && !exactRow(apMapping, bssid),
+        mine: mine.has(bssid),
+        name: apNameFor(bssid, names),
         bandSet: new Set(),
         latest: -Infinity,
       };
@@ -157,7 +170,6 @@ export function measuredBssids(
       }
     }
   }
-  const own = accessPointName(ap);
   return [...byBssid.values()]
     .map(({ bandSet, latest: _latest, best, ...entry }) => ({
       ...entry,
@@ -166,57 +178,69 @@ export function measuredBssids(
     }))
     .sort(
       (a, b) =>
-        Number(b.name === own) - Number(a.name === own) ||
+        Number(b.mine) - Number(a.mine) ||
         a.distance - b.distance ||
         a.bssid.localeCompare(b.bssid),
     );
 }
 
 /**
- * The access point names with `bssid` named `name` (linked = true) or not
- * (false). Linking replaces the BSSID's own row if it has one, so it moves
- * from another access point; unlinking removes that row. Prefix rows are
- * left alone.
+ * The markers with `bssid` ticked (linked = true) or not on the marker
+ * `id`. One access point broadcasts a BSSID, so ticking takes it off any
+ * other marker.
  */
 export function linkBssid(
-  apMapping: readonly ApMapping[],
-  name: string,
+  accessPoints: readonly AccessPoint[],
+  id: string,
   bssid: string,
   linked: boolean,
-): ApMapping[] {
+): AccessPoint[] {
   const target = normalizeMacAddress(bssid);
-  const rest = apMapping.filter(
-    (row) => normalizeMacAddress(row.macAddress.trim()) !== target,
-  );
-  return linked ? [...rest, { apName: name, macAddress: target }] : rest;
+  return accessPoints.map((ap) => {
+    if (ap.id !== id && !ap.bssids?.includes(target)) return ap;
+    if (ap.id !== id && !linked) return ap;
+    const { bssids = [], ...rest } = ap;
+    const next = bssids.filter((b) => b !== target);
+    if (ap.id === id && linked) next.push(target);
+    return next.length ? { ...rest, bssids: next } : rest;
+  });
+}
+
+/** Was `point` measured on a BSSID the marker broadcasts? */
+export function servedBy(ap: AccessPoint, point: SurveyPoint): boolean {
+  const { bssid } = point.wifiData;
+  return !!bssid && !!ap.bssids?.includes(normalizeMacAddress(bssid));
 }
 
 /**
- * The access point names after a marker is renamed from `from` to `to`:
- * its exact BSSID rows follow it. Prefix rows, and rows another marker
- * with the old name still uses, stay as they are.
+ * Before schema version 3 a ticked BSSID was a row of the access point
+ * names under the marker's name. Move those rows to the marker; every
+ * point keeps the name it had.
  */
-export function renameInApMapping(
+export function moveNamesToMarkers(
   apMapping: readonly ApMapping[],
-  from: string,
-  to: string,
-  othersWithOldName: boolean,
-): ApMapping[] {
-  if (from === to || othersWithOldName) return [...apMapping];
-  return apMapping.map((row) =>
-    row.apName === from && !row.macAddress.trim().endsWith("*")
-      ? { ...row, apName: to }
-      : row,
+  accessPoints: readonly AccessPoint[],
+): { apMapping: ApMapping[]; accessPoints: AccessPoint[] } {
+  let markers = [...accessPoints];
+  const kept = apMapping.filter((row) => {
+    const bssid = normalizeMacAddress(row.macAddress.trim());
+    const marker = markers.find((ap) => accessPointName(ap) === row.apName);
+    if (!marker || !/^[0-9a-f]{12}$/.test(bssid)) return true;
+    markers = linkBssid(markers, marker.id, bssid, true);
+    return false;
+  });
+  // a prefix row could now name a moved BSSID: then leave everything as is
+  const moved = withMarkerNames(kept, markers);
+  const same = apMapping.every(
+    (row) =>
+      row.macAddress.trim().endsWith("*") ||
+      apNameFor(row.macAddress, moved) ===
+        apNameFor(row.macAddress, apMapping as ApMapping[]),
   );
-}
-
-/** Was `point` measured on a BSSID named `name`? */
-export function servedBy(
-  name: string,
-  point: SurveyPoint,
-  apMapping: readonly ApMapping[],
-): boolean {
-  return apNameFor(point.wifiData.bssid, apMapping as ApMapping[]) === name;
+  return {
+    apMapping: same ? kept : [...apMapping],
+    accessPoints: markers,
+  };
 }
 
 /* ---------- icons ---------- */

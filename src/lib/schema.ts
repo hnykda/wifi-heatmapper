@@ -48,15 +48,22 @@ import { mediaUrlFor } from "./media-url";
 import { migrateMeasurementMode } from "./measurement-mode";
 import { cleanPointLabel, POINT_LABEL_MAX } from "./point-label";
 import {
+  ACCESS_POINT_BSSIDS_MAX,
   ACCESS_POINT_NAME_MAX,
   ACCESS_POINT_NOTE_MAX,
   ACCESS_POINTS_MAX,
   ACCESS_POINT_ICON_NAMES,
   cleanAccessPointNote,
+  moveNamesToMarkers,
 } from "./access-points";
 import { COPY_PART_NAMES, type CopyPart } from "./survey-ops";
 import type { Gradient, HeatmapKey, HeatmapRanges } from "./types";
-import { arrivedBitsPerSecond, rssiToPercentage } from "./utils";
+import {
+  arrivedBitsPerSecond,
+  isValidMacAddress,
+  normalizeMacAddress,
+  rssiToPercentage,
+} from "./utils";
 
 const logger = getLogger("schema");
 
@@ -268,6 +275,16 @@ const accessPointFields = {
     .optional(),
   /** the marker's icon; router when left out */
   icon: z.enum(ACCESS_POINT_ICON_NAMES).optional(),
+  /** the BSSIDs it broadcasts (12 hex digits, lower case) */
+  bssids: z
+    .array(
+      z
+        .string()
+        .refine(isValidMacAddress, "must be a MAC address")
+        .transform(normalizeMacAddress),
+    )
+    .max(ACCESS_POINT_BSSIDS_MAX)
+    .optional(),
 };
 
 /** A stored marker. Without an id and a position it is dropped. */
@@ -285,6 +302,7 @@ export const accessPointSchema = z.object({
     .optional()
     .catch(undefined),
   icon: z.enum(ACCESS_POINT_ICON_NAMES).optional().catch(undefined),
+  bssids: lenientArray(accessPointFields.bssids.unwrap().element).optional(),
 });
 
 /** The list in a request: ids must be unique. */
@@ -305,9 +323,10 @@ const accessPointsStrict = z
     });
   })
   .transform((aps) =>
-    // an empty note and the default icon are left out
-    aps.map(({ note, icon, ...ap }) => ({
+    // an empty note or BSSID list and the default icon are left out
+    aps.map(({ note, icon, bssids, ...ap }) => ({
       ...ap,
+      ...(bssids?.length ? { bssids: [...new Set(bssids)] } : {}),
       ...(note ? { note } : {}),
       ...(icon && icon !== "router" ? { icon } : {}),
     })),
@@ -536,7 +555,8 @@ export type SurveyDocument = Omit<
  * The version of the survey file format, stamped into `meta` on each save
  * (survey-store.ts). 2 (after 0.8): a speed test that did not run is null, not
  * zeros. 3 (after 1.0.1): Windows signal is on the app's percentage scale,
- * and UDP speed and packets are what arrived, not what was sent.
+ * UDP speed and packets are what arrived, not what was sent, and an access
+ * point marker lists its own BSSIDs.
  */
 export const SURVEY_SCHEMA_VERSION = 3;
 
@@ -582,10 +602,14 @@ function correctedSignal(rssi: number, signalStrength: number): number {
 /**
  * Before schema version 3, readings from the Windows WLAN API kept Windows'
  * percentage, and UDP tests stored the rate and packets sent. Correct both
- * from what was saved with them.
+ * from what was saved with them. The BSSIDs of a marker were stored as
+ * access point names; move them to the marker.
  */
-export function migrateMeasuredValues<
-  T extends Pick<z.output<typeof surveyFileSchema>, "surveyPoints" | "meta">,
+export function migrateToVersion3<
+  T extends Pick<
+    z.output<typeof surveyFileSchema>,
+    "surveyPoints" | "meta" | "apMapping" | "accessPoints"
+  >,
 >(survey: T): T {
   if ((survey.meta?.schemaVersion ?? 0) >= 3) return survey;
   const signal = <W extends { rssi: number; signalStrength: number }>(
@@ -596,6 +620,7 @@ export function migrateMeasuredValues<
   });
   return {
     ...survey,
+    ...moveNamesToMarkers(survey.apMapping, survey.accessPoints),
     surveyPoints: survey.surveyPoints.map((point) => {
       const iperfData = { ...point.iperfData };
       for (const key of ["udpDownload", "udpUpload"] as const) {
@@ -633,7 +658,7 @@ export function parseSurveyFile(
   sameFile: (a: string, b: string) => boolean = (a, b) => a === b,
 ): SurveyDocument {
   const survey = migrateMeasurementMode(
-    migrateMeasuredValues(migrateUnmeasuredTests(surveyFileSchema.parse(raw))),
+    migrateToVersion3(migrateUnmeasuredTests(surveyFileSchema.parse(raw))),
   );
   const name =
     survey.floorplanImageName && sameFile(survey.floorplanImageName, floorPlan)

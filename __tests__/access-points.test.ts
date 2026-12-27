@@ -11,9 +11,11 @@ import {
   linkBssid,
   measuredBssids,
   newAccessPoint,
-  renameInApMapping,
+  moveNamesToMarkers,
   servedBy,
+  withMarkerNames,
 } from "@/lib/access-points";
+import { apNameFor } from "@/lib/apName";
 import type { SurveyPoint } from "@/lib/types";
 import { getDefaultIperfResults, getDefaultWifiResults } from "@/lib/utils";
 import { defaultSurvey } from "@/lib/survey-defaults";
@@ -166,8 +168,8 @@ describe("the BSSIDs a marker broadcasts", () => {
         bands: [2.4, 5],
         points: 2,
         distance: 10,
+        mine: false,
         name: undefined,
-        byPrefix: false,
       },
       {
         bssid: "aabbccddee01",
@@ -175,8 +177,8 @@ describe("the BSSIDs a marker broadcasts", () => {
         bands: [5],
         points: 1,
         distance: 300,
+        mine: false,
         name: undefined,
-        byPrefix: false,
       },
     ]);
   });
@@ -223,49 +225,76 @@ describe("the BSSIDs a marker broadcasts", () => {
     ]);
   });
 
-  it("puts the marker's own BSSIDs first, and marks prefix names", () => {
-    const apMapping = [
-      { apName: "Hall", macAddress: "aabbccddee01" },
-      { apName: "Garden", macAddress: "aabbccddee*" },
-    ];
-    const list = measuredBssids(ap, points, apMapping);
-    expect(list.map((m) => [m.bssid, m.name, m.byPrefix])).toEqual([
-      ["aabbccddee01", "Hall", false],
-      ["aabbccddee02", "Garden", true],
-    ]);
-  });
+  const hall = { ...ap, bssids: ["aabbccddee01"] };
+  const garden = { id: "AP_2", x: 9, y: 9, name: "Garden" };
 
-  it("ticking names a BSSID after the marker; unticking removes that row", () => {
-    const start = [
-      { apName: "Garden", macAddress: "aabbccddee02" },
-      { apName: "Garden", macAddress: "aabbccddee*" },
-    ];
-    const linked = linkBssid(start, "Hall", "AA:BB:CC:DD:EE:02", true);
-    expect(linked).toEqual([
-      { apName: "Garden", macAddress: "aabbccddee*" },
-      { apName: "Hall", macAddress: "aabbccddee02" },
-    ]);
-    expect(linkBssid(linked, "Hall", "aabbccddee02", false)).toEqual([
-      { apName: "Garden", macAddress: "aabbccddee*" },
-    ]);
-    expect(servedBy("Hall", points[1], linked)).toBe(true);
-    expect(servedBy("Hall", points[0], linked)).toBe(false);
-  });
-
-  it("renaming a marker renames its BSSIDs, not prefixes or shared names", () => {
-    const apMapping = [
-      { apName: "Hall", macAddress: "aabbccddee01" },
-      { apName: "Hall", macAddress: "aabbcc*" },
-      { apName: "Garden", macAddress: "aabbccddee03" },
-    ];
-    expect(renameInApMapping(apMapping, "Hall", "Lobby", false)).toEqual([
-      { apName: "Lobby", macAddress: "aabbccddee01" },
-      { apName: "Hall", macAddress: "aabbcc*" },
-      { apName: "Garden", macAddress: "aabbccddee03" },
-    ]);
-    expect(renameInApMapping(apMapping, "Hall", "Lobby", true)).toEqual(
-      apMapping,
+  it("puts the marker's own BSSIDs first, with the names others have", () => {
+    const list = measuredBssids(
+      hall,
+      points,
+      [{ apName: "Hall 5G", macAddress: "aabbccddee01" }],
+      [hall, { ...garden, bssids: ["aabbccddee02"] }],
     );
+    expect(list.map((m) => [m.bssid, m.mine, m.name])).toEqual([
+      ["aabbccddee01", true, "Hall 5G"],
+      ["aabbccddee02", false, "Garden"],
+    ]);
+  });
+
+  it("ticking moves a BSSID to the marker; unticking takes it off", () => {
+    const ticked = linkBssid([hall, garden], "AP_2", "AA:BB:CC:DD:EE:01", true);
+    expect(ticked).toEqual([ap, { ...garden, bssids: ["aabbccddee01"] }]);
+    expect(servedBy(ticked[1], points[0])).toBe(true);
+    expect(servedBy(ticked[1], points[1])).toBe(false);
+    expect(servedBy(ticked[1], points[3])).toBe(false); // no BSSID
+    expect(linkBssid(ticked, "AP_2", "aabbccddee01", false)).toEqual([
+      ap,
+      garden,
+    ]);
+  });
+
+  it("a name from Settings wins over the marker's (#171)", () => {
+    const marker = { ...ap, bssids: ["aabbccddee01", "aabbccddee02"] };
+    const names = withMarkerNames(
+      [{ apName: "Hall 5G", macAddress: "AA-BB-CC-DD-EE-01" }],
+      [marker],
+    );
+    expect(apNameFor("aabbccddee01", names)).toBe("Hall 5G");
+    expect(apNameFor("aabbccddee02", names)).toBe("Hall");
+    expect(
+      withMarkerNames([{ apName: "All", macAddress: "aabb*" }], [marker]),
+    ).toEqual([{ apName: "All", macAddress: "aabb*" }]);
+  });
+
+  it("old files: names made by ticking move to the marker", () => {
+    const other = { apName: "Attic", macAddress: "aabbccddee03" };
+    const prefix = { apName: "Hall", macAddress: "ffee*" };
+    const row = { apName: "Hall", macAddress: "aabbccddee01" };
+    expect(moveNamesToMarkers([row, other, prefix], [ap])).toEqual({
+      apMapping: [other, prefix],
+      accessPoints: [hall],
+    });
+    // a prefix would rename it: the row stays, so no name changes
+    const wide = { apName: "Mesh", macAddress: "aabb*" };
+    expect(moveNamesToMarkers([row, wide], [ap])).toEqual({
+      apMapping: [row, wide],
+      accessPoints: [hall],
+    });
+  });
+
+  it("are read leniently and checked in requests", () => {
+    const marker = { id: "AP_1", x: 0, y: 0, name: "a" };
+    const bssids = ["AA:BB:CC:DD:EE:01", "junk", 7];
+    expect(load([{ ...marker, bssids }])[0].bssids).toEqual(["aabbccddee01"]);
+    const patch = (list: unknown) =>
+      settingsPatchSchema.safeParse({
+        accessPoints: [{ ...marker, bssids: list }],
+      });
+    expect(patch(bssids).success).toBe(false);
+    expect(patch(["AA:BB:CC:DD:EE:01"]).data?.accessPoints).toEqual([
+      { ...marker, bssids: ["aabbccddee01"] },
+    ]);
+    expect(patch([]).data?.accessPoints).toEqual([marker]);
   });
 });
 
