@@ -5,7 +5,7 @@ import {
   HeatmapRange,
   HeatmapScale,
 } from "@/lib/types";
-import { isValidHeatmapRange } from "@/lib/heatmap-scale";
+import { isPercentage, isValidHeatmapRange } from "@/lib/heatmap-scale";
 import { Switch } from "./ui/switch";
 import { Input } from "./ui/input";
 
@@ -16,6 +16,7 @@ export function HeatmapScaleControl({
   label,
   scale,
   automaticRange,
+  speedScale,
   onChange,
 }: {
   mapKey: HeatmapKey;
@@ -24,6 +25,8 @@ export function HeatmapScaleControl({
   label: string;
   scale?: HeatmapScale;
   automaticRange: HeatmapRange;
+  /** automatic is the speed scale that is the same for every map */
+  speedScale: boolean;
   onChange: (key: HeatmapKey, scale: HeatmapScale) => void;
 }) {
   const remembered = isValidHeatmapRange(scale, property);
@@ -85,7 +88,7 @@ export function HeatmapScaleControl({
                 aria-label={`${label} lower value`}
                 type="number"
                 min={0}
-                max={property === "signalStrength" ? 100 : undefined}
+                max={isPercentage(property) ? 100 : undefined}
                 step="any"
                 value={min}
                 onChange={(event) => setMin(event.target.value)}
@@ -97,7 +100,7 @@ export function HeatmapScaleControl({
                 aria-label={`${label} upper value`}
                 type="number"
                 min={0}
-                max={property === "signalStrength" ? 100 : undefined}
+                max={isPercentage(property) ? 100 : undefined}
                 step="any"
                 value={max}
                 onChange={(event) => setMax(event.target.value)}
@@ -107,9 +110,7 @@ export function HeatmapScaleControl({
           {!valid && (
             <p role="alert" className="text-xs text-muted-foreground">
               Lower must be 0 or more and less than upper.
-              {property === "signalStrength"
-                ? " Upper must be 100 or less."
-                : ""}
+              {isPercentage(property) ? " Upper must be 100 or less." : ""}
             </p>
           )}
         </div>
@@ -119,7 +120,9 @@ export function HeatmapScaleControl({
             ? "Default: 0–100%."
             : property === "snr"
               ? "Default: 0–50 dB."
-              : "Automatic: 0 to this map's maximum."}
+              : speedScale
+                ? "Automatic: red below 5 Mbps, green from 25."
+                : "Automatic: 0 to this map's maximum."}
         </p>
       )}
     </div>

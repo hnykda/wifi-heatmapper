@@ -638,7 +638,14 @@ describe("MCP server over stdio against a fake app", () => {
       rows: 2,
       x: [50, 150, 250, 350],
       y: [50, 150],
-      colourScale: { min: 0, max: 400, fixed: false },
+      // the survey has its own colours: spread over the map's range
+      colourScale: {
+        min: 0,
+        max: 400,
+        ticks: [0, 80, 160, 240, 320, 400],
+        lowIsGood: false,
+        fixed: false,
+      },
     });
     // the cell centred on (150, 50) is nearer Point_1 (400 Mbps)
     expect(r.values[0][1]).toBeGreaterThan(300);

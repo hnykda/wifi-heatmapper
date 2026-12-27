@@ -24,7 +24,8 @@ import {
   parseHeatmapKey,
   toDisplayUnits,
 } from "../lib/heatmap-grid";
-import { resolveHeatmapRange, toDisplayRange } from "../lib/heatmap-scale";
+import { lowIsGood, resolveColourScale } from "../lib/heatmap-scale";
+import { defaultGradient } from "../lib/survey-defaults";
 import type { MeasurementTestType, SurveyPoint } from "../lib/types";
 import { sanitizeFilename } from "../lib/utils";
 import { POINT_LABEL_MAX } from "../lib/point-label";
@@ -293,14 +294,15 @@ export function createMcpServer(client: AppClient, version: string): McpServer {
             includeScans: args.includeScans === true,
           }),
         );
-        const summary = summarizeSurvey(points, {
+        const thresholds = {
           weakSignalPercent:
             args.weakSignalPercent ?? DEFAULT_THRESHOLDS.weakSignalPercent,
           deadSignalPercent:
             args.deadSignalPercent ?? DEFAULT_THRESHOLDS.deadSignalPercent,
           slowDownloadMbps:
             args.slowDownloadMbps ?? DEFAULT_THRESHOLDS.slowDownloadMbps,
-        });
+        };
+        const summary = summarizeSurvey(points, thresholds);
         return ok({
           name: args.name,
           floorPlan: {
@@ -454,7 +456,7 @@ export function createMcpServer(client: AppClient, version: string): McpServer {
           .record(z.string(), scale.nullable())
           .optional()
           .describe(
-            `Fixed colour scales by map (${HEATMAP_KEYS.join(", ")}), in %, Mbps, ms or counts; null removes one`,
+            `Fixed colour scales by map (${HEATMAP_KEYS.join(", ")}), in % (signal, packet loss), Mbps, ms, dB or counts; null removes one`,
           ),
       },
       annotations: {
@@ -650,7 +652,7 @@ export function createMcpServer(client: AppClient, version: string): McpServer {
           radiusDivider: survey.radiusDivider ?? null,
           surveyPoints,
         });
-        const digits = unit === "ms" ? 2 : 1;
+        const digits = unit === "ms" || property === "packetLoss" ? 2 : 1;
         const grid = computeHeatmapGrid({
           points,
           width,
@@ -660,14 +662,12 @@ export function createMcpServer(client: AppClient, version: string): McpServer {
           round: (v) => Math.round(v * 10 ** digits) / 10 ** digits,
         });
         const savedScale = survey.heatmapRanges?.[metric];
-        const range = toDisplayRange(
+        const ticks = resolveColourScale(
           property,
-          resolveHeatmapRange(
-            property,
-            raw.map((p) => p.value),
-            savedScale,
-          ),
-        );
+          raw.map((p) => p.value),
+          survey.gradient ?? defaultGradient(),
+          savedScale,
+        ).ticks.map((v) => toDisplayUnits(property, v));
         return ok({
           name: args.name,
           metric,
@@ -702,8 +702,11 @@ export function createMcpServer(client: AppClient, version: string): McpServer {
           radius: { pixels: radius, automatic },
           floorPlan: { width, height },
           colourScale: {
-            min: range.min,
-            max: range.max,
+            min: Math.min(...ticks),
+            max: Math.max(...ticks),
+            // evenly spaced along the legend, from the poor end to the good
+            ticks,
+            lowIsGood: lowIsGood(property),
             fixed: savedScale?.enabled === true,
             note: "Colours clamp to this range; values outside it show as the end colours.",
           },

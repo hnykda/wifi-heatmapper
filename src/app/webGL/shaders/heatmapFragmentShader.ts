@@ -1,3 +1,5 @@
+import { SCALE_STEPS } from "@/lib/heatmap-scale";
+
 /**
  * Generates a shader for rendering a weighted signal map.
  *
@@ -23,7 +25,8 @@ const generateHeatmapFragmentShader = (pointCount: number): string => {
   uniform float u_maxOpacity;   // opacity when signal = max
   uniform vec2 u_resolution;    // Pixel dimensions of output framebuffer
   uniform int u_pointCount;     // Actual number of active points (may be < ${clampedPointCount})
-  uniform vec3 u_points[${clampedPointCount}]; // (x, y) in pixels, value scaled so the colour range is 0..1
+  uniform vec3 u_points[${clampedPointCount}]; // (x, y) in pixels, value scaled so the ticks run 0..1
+  uniform float u_ticks[${SCALE_STEPS + 1}]; // Values evenly spaced along the colours, from 0 to 1
   uniform sampler2D u_lut;      // 1D LUT texture mapping signal to RGB color
 
   void main() {
@@ -69,7 +72,13 @@ const generateHeatmapFragmentShader = (pointCount: number): string => {
     // interpolating so points outside the range still pull their neighbours.
     // Example: if weightedSum = 3, weightTotal = 5 → signal = 0.6
     float signal = weightedSum / weightTotal;
-    float normalized = clamp(signal, 0.0, 1.0);
+    // Add up how much of each step between two ticks the value covers. With
+    // evenly spaced ticks this is just the value.
+    float normalized = 0.0;
+    for (int i = 0; i < ${SCALE_STEPS}; ++i) {
+      normalized += clamp((signal - u_ticks[i]) / (u_ticks[i + 1] - u_ticks[i]), 0.0, 1.0);
+    }
+    normalized /= ${SCALE_STEPS}.0;
 
     // Lookup color from LUT texture using normalized signal
     // Example: normalized = 0.75 → texture2D(u_lut, vec2(0.75, 0.5))

@@ -25,6 +25,7 @@ import {
 import {
   isValidMacAddress,
   normalizeMacAddress,
+  packetLossPercent,
   snrOf,
   validNoise,
 } from "../lib/utils";
@@ -41,7 +42,10 @@ const known = (n: number | undefined) =>
 export interface PointTest {
   mbps: number;
   jitterMs?: number | null;
+  /** lost packets in percent of those sent, as the app's map shows it */
+  packetLossPercent?: number | null;
   lostPackets?: number | null;
+  /** packets that arrived, without the lost ones */
   packetsReceived?: number | null;
   retransmits?: number;
 }
@@ -129,6 +133,8 @@ function describeTest(
   } else {
     out.jitterMs =
       typeof test.jitterMs === "number" ? round(test.jitterMs, 3) : null;
+    const loss = packetLossPercent(test);
+    out.packetLossPercent = loss === null ? null : round(loss, 2);
     out.lostPackets = test.lostPackets;
     out.packetsReceived = test.packetsReceived;
   }
@@ -318,16 +324,16 @@ const METRICS: {
     read: (p) => p.udpUpload?.jitterMs,
   },
   {
-    key: "udpDownloadLostPackets",
-    unit: "count",
-    digits: 0,
-    read: (p) => p.udpDownload?.lostPackets,
+    key: "udpDownloadPacketLoss",
+    unit: "%",
+    digits: 2,
+    read: (p) => p.udpDownload?.packetLossPercent,
   },
   {
-    key: "udpUploadLostPackets",
-    unit: "count",
-    digits: 0,
-    read: (p) => p.udpUpload?.lostPackets,
+    key: "udpUploadPacketLoss",
+    unit: "%",
+    digits: 2,
+    read: (p) => p.udpUpload?.packetLossPercent,
   },
 ];
 
@@ -349,6 +355,7 @@ export interface SurveySummary {
   thresholds: SummaryThresholds;
   metrics: Record<string, (Stats & { unit: string }) | null>;
   deadZonePointIds: string[];
+  /** weak but not dead: the app's "weak" is both lists together */
   weakSignalPointIds: string[];
   slowDownloadPointIds: string[];
   accessPoints: AccessPointSeen[];

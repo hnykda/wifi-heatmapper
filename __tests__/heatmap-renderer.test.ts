@@ -28,6 +28,7 @@ const createMockGL = () => ({
   uniform2f: vi.fn(),
   uniform1i: vi.fn(),
   uniform3fv: vi.fn(),
+  uniform1fv: vi.fn(),
   activeTexture: vi.fn(),
   createTexture: vi.fn(() => ({})),
   bindTexture: vi.fn(),
@@ -46,7 +47,7 @@ const options = {
   influenceRadius: 100,
   minOpacity: 1,
   maxOpacity: 1,
-  valueRange: { min: 20, max: 100 },
+  ticks: [20, 36, 52, 68, 84, 100],
 };
 const gradient = { 0: "rgb(0, 0, 0)", 1: "rgb(255, 255, 255)" };
 const makePoints = (values: number[]) =>
@@ -57,11 +58,11 @@ const samples = (gl: MockGL): number[] => {
   const data = gl.uniform3fv.mock.calls[0][1] as Float32Array;
   return Array.from(data).filter((_, i) => i % 3 === 2);
 };
-const draw = (values: number[], valueRange = options.valueRange) => {
+const draw = (values: number[], ticks = options.ticks) => {
   const gl = createMockGL();
   createHeatmapLayerRenderer(context(gl), makePoints(values), gradient).draw({
     ...options,
-    valueRange,
+    ticks,
   });
   return gl;
 };
@@ -82,8 +83,21 @@ describe("heatmap renderer", () => {
   });
 
   it("subtracts large offsets before the float32 upload", () => {
-    const gl = draw([1e9, 1e9 + 1, 1e9 + 2], { min: 1e9, max: 1e9 + 2 });
+    const gl = draw(
+      [1e9, 1e9 + 1, 1e9 + 2],
+      [0, 0.4, 0.8, 1.2, 1.6, 2].map((n) => 1e9 + n),
+    );
     expect(samples(gl)).toEqual([0, 0.5, 1]);
+  });
+
+  it("turns a map round when low is good, and passes uneven ticks on", () => {
+    const falling = draw([0, 5, 10], [20, 16, 12, 8, 4, 0]);
+    expect(samples(falling)).toEqual([1, 0.75, 0.5]);
+    const speed = draw([100], [0, 5, 25, 100, 300, 1000]);
+    expect(speed.uniform1fv).toHaveBeenCalledWith(
+      "u_ticks",
+      [0, 0.005, 0.025, 0.1, 0.3, 1],
+    );
   });
 
   it("does not draw empty datasets", () => {
@@ -91,19 +105,21 @@ describe("heatmap renderer", () => {
   });
 
   it.each([
-    { min: 1, max: 1 },
-    { min: 2, max: 1 },
-    { min: NaN, max: 1 },
-    { min: 0, max: Infinity },
-  ])("rejects range %j", (valueRange) => {
-    expect(() => draw([1], valueRange)).toThrow(RangeError);
+    [[1, 1, 1, 1, 1, 1]],
+    [[0, 1, 2, 2, 3, 4]],
+    [[0, 5, 1, 6, 7, 8]],
+    [[NaN, 1, 2, 3, 4, 5]],
+    [[0, 1, 2, 3, 4, Infinity]],
+    [[0, 1]],
+  ])("rejects ticks %j", (ticks) => {
+    expect(() => draw([1], ticks)).toThrow(RangeError);
   });
 
   it("clamps once, after interpolation, at the best available precision", () => {
     const shader = generateHeatmapFragmentShader(2);
     expect(shader).toContain("#ifdef GL_FRAGMENT_PRECISION_HIGH");
     expect(shader).toContain("float signal = weightedSum / weightTotal;");
-    expect(shader).toContain("clamp(signal, 0.0, 1.0)");
+    expect(shader).toContain("clamp((signal - u_ticks[i])");
     expect(shader.match(/clamp\(/g)).toHaveLength(1);
     expect(generateHeatmapFragmentShader(0)).toContain(
       "uniform vec3 u_points[1]",

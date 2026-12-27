@@ -163,9 +163,10 @@ test.describe("with sample points", () => {
           .drawImage(img, 100, 100, 600, 300, 0, 0, 600, 300);
         return canvas.toDataURL();
       });
-    const original = await mapPixels();
+    const automatic = await mapPixels();
     await page.getByTestId("colour-scales-toggle").click();
     const scale = page.getByTestId("scale-tcpDownload-bitsPerSecond");
+    await expect(scale).toContainText("green from 25");
     await scale.getByRole("switch").click();
     const seeded = await readSurvey(
       page,
@@ -180,7 +181,9 @@ test.describe("with sample points", () => {
     expect(seeded.heatmapRanges["tcpDownload-bitsPerSecond"].max).toBe(
       maximum / 1e6,
     );
-    expect(await mapPixels()).toBe(original);
+    // a fixed scale spreads the colours evenly over its range
+    await expect.poll(mapPixels).not.toBe(automatic);
+    const original = await mapPixels();
     await scale.getByLabel("Download speed (Mbps) lower value").fill("50");
     await scale.getByLabel("Download speed (Mbps) upper value").fill("500");
 

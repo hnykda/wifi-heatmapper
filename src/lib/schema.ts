@@ -29,7 +29,7 @@
  */
 import { z } from "zod";
 import { HEATMAP_KEYS, parseHeatmapKey } from "./heatmap-grid";
-import { isValidHeatmapRange } from "./heatmap-scale";
+import { isPercentage, isValidHeatmapRange } from "./heatmap-scale";
 import {
   defaultIperfCommands,
   iperfArgsProblem,
@@ -415,7 +415,7 @@ function scaleProblem(
   }
   return (
     "must be { min, max, enabled } with 0 <= min < max" +
-    (property === "signalStrength"
+    (isPercentage(property)
       ? " <= 100 (percent)"
       : ", in display units (Mbps, ms, counts or dB)")
   );

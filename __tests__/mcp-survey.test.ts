@@ -71,6 +71,7 @@ describe("describePoint", () => {
       udpDownload: {
         mbps: 281.11,
         jitterMs: 0.123,
+        packetLossPercent: 0.4,
         lostPackets: 4,
         packetsReceived: 1000,
       },
@@ -102,7 +103,7 @@ describe("summarizeSurvey", () => {
   const records = [
     point("A", 90, "aabbccddee01", { tcpDownMbps: 400 }),
     point("B", 60, "aabbccddee01", { tcpDownMbps: 20 }),
-    point("C", 40, "112233445566", { channel: 1 }),
+    point("C", 39, "112233445566", { channel: 1 }),
     point("D", 10, "112233445566", { tcpDownMbps: 2, channel: 6 }),
     point("E", 5, "aabbccddee01", { tcpDownMbps: 1, enabled: false }),
   ].map((p) => describePoint(p, mapping));

@@ -40,19 +40,14 @@ export type SurveyFileMeta = z.output<typeof surveyFileMetaSchema>;
 // Used for localization map
 export type LocalizerMap = Record<string, any>;
 
-type IperfTestProperties = {
-  [K in keyof IperfTestProperty]: K;
-};
-
-export const testProperties: IperfTestProperties = {
-  bitsPerSecond: "bitsPerSecond",
-  jitterMs: "jitterMs",
-  lostPackets: "lostPackets",
-  retransmits: "retransmits",
-  packetsReceived: "packetsReceived",
-  // signalstrength is included so generateAllHeatmaps() has all the properties in one object
-  signalStrength: "signalStrength",
-} as const;
+/** What a speed test's heat maps can show. */
+export const speedProperties = [
+  "bitsPerSecond",
+  "jitterMs",
+  "packetLoss", // percent, from lostPackets and packetsReceived
+  "retransmits",
+] as const;
+export type SpeedProperty = (typeof speedProperties)[number];
 
 export type TestTypes = {
   [K in keyof IperfResults | "signalStrength" | "snr"]: K;
@@ -76,13 +71,12 @@ export interface HeatmapRange {
   max: number;
 }
 
-/** What a heat map shows: an iperf property, signal strength or SNR. */
-export type HeatmapProperty = keyof IperfTestProperty | "snr";
+export type HeatmapProperty = SpeedProperty | "signalStrength" | "snr";
 
 export type HeatmapKey =
-  "signalStrength" | "snr" | `${keyof IperfResults}-${keyof IperfTestProperty}`;
+  "signalStrength" | "snr" | `${keyof IperfResults}-${SpeedProperty}`;
 
-/** Saved bounds in display units: Mbps, ms, counts, signal percent or dB (SNR). */
+/** Saved bounds in display units: Mbps, ms, counts, percent or dB (SNR). */
 export type HeatmapScale = HeatmapRange & { enabled: boolean };
 
 /** Independent per-map scales; disabled entries retain their saved bounds. */

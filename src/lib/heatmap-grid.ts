@@ -25,12 +25,12 @@ import { calculateRadiusByBoundingBox } from "./radiusCalculations";
 import {
   HeatmapKey,
   IperfResults,
-  IperfTestProperty,
   HeatmapProperty,
   MeasurementTestType,
+  SpeedProperty,
   SurveyPoint,
 } from "./types";
-import { snrOf } from "./utils";
+import { packetLossPercent, snrOf } from "./utils";
 
 /** The shader's weight falloff exponent (heatmapLayerRenderer.ts, u_power). */
 export const IDW_POWER = 3;
@@ -44,12 +44,10 @@ export const HEATMAP_KEYS = [
   "tcpUpload-bitsPerSecond",
   "udpDownload-bitsPerSecond",
   "udpDownload-jitterMs",
-  "udpDownload-lostPackets",
-  "udpDownload-packetsReceived",
+  "udpDownload-packetLoss",
   "udpUpload-bitsPerSecond",
   "udpUpload-jitterMs",
-  "udpUpload-lostPackets",
-  "udpUpload-packetsReceived",
+  "udpUpload-packetLoss",
 ] as const satisfies readonly HeatmapKey[];
 
 export type GridHeatmapKey = (typeof HEATMAP_KEYS)[number];
@@ -68,7 +66,7 @@ export function parseHeatmapKey(key: GridHeatmapKey): {
   if (key === "snr") return { metric: "snr", property: "snr" };
   const [metric, property] = key.split("-") as [
     keyof IperfResults,
-    keyof IperfTestProperty,
+    SpeedProperty,
   ];
   return { metric, property };
 }
@@ -77,6 +75,7 @@ export function parseHeatmapKey(key: GridHeatmapKey): {
 export function displayUnit(property: HeatmapProperty): string {
   switch (property) {
     case "signalStrength":
+    case "packetLoss":
       return "%";
     case "snr":
       return "dB";
@@ -96,7 +95,7 @@ export function toDisplayUnits(property: HeatmapProperty, raw: number): number {
 
 /**
  * The value a point contributes to a map, in raw units, or null when it
- * has none. Same rules as getMetricValue() in Heatmaps.tsx.
+ * has none. Shared by Heatmaps.tsx and the MCP server.
  */
 export function heatmapValue(
   point: SurveyPoint,
@@ -110,7 +109,12 @@ export function heatmapValue(
   if (metric === "snr") return snrOf(point.wifiData);
   const test = point.iperfData?.[metric];
   if (!test) return null; // test not run (a measured 0 is a value)
-  const v = test[property as keyof IperfTestProperty];
+  const v =
+    property === "packetLoss"
+      ? packetLossPercent(test)
+      : property === "snr"
+        ? null
+        : test[property];
   return typeof v === "number" && Number.isFinite(v) ? v : null;
 }
 
