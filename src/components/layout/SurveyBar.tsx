@@ -2,13 +2,13 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronDown, Settings2, TriangleAlert } from "lucide-react";
 import { useSettings } from "@/components/GlobalSettings";
+import { ApChip } from "@/components/ApChip";
 import FloorplanPicker from "@/components/MediaDropdown";
 import { hasSpeedData, parseServerAddress } from "@/lib/measurement-mode";
 import { apHues, apKeyFor, apNameFor } from "@/lib/apName";
 import { SurveyPoint } from "@/lib/types";
 import { cn, formatMacAddress } from "@/lib/utils";
 import type { TabId } from "./AppShell";
-import { ApChip } from "../ApChip";
 
 /** The time today, else the date and time (the year only if not this year). */
 function measuredAt(ts: number): string {
@@ -45,16 +45,13 @@ export function SurveyBar({
     (latest, p) => (!latest || p.timestamp > latest.timestamp ? p : latest),
     null,
   );
-  const lastPointFields = lastPoint
-    ? {
-        bssid: lastPoint.wifiData.bssid,
-        timestamp: lastPoint.timestamp,
-        name: apNameFor(lastPoint.wifiData.bssid, settings.apMapping),
-        hue: apHues([lastPoint.wifiData.bssid], settings.apMapping).get(
-          apKeyFor(lastPoint.wifiData.bssid, settings.apMapping),
-        ),
-      }
-    : null;
+  const lastBssid = lastPoint?.wifiData.bssid;
+  const lastApName = apNameFor(lastBssid, settings.apMapping);
+  // Hues come from the whole survey, so the chip matches the points table.
+  const lastApHue = apHues(
+    points.map((p) => p.wifiData.bssid),
+    settings.apMapping,
+  ).get(apKeyFor(lastBssid, settings.apMapping));
 
   const speed = settings.measureSpeed;
   const serverSet = !!parseServerAddress(settings.iperfServerAdrs);
@@ -200,18 +197,17 @@ export function SurveyBar({
         </span>
       </button>
 
-      {lastPointFields && (
+      {lastPoint && lastPoint.timestamp > 0 && (
         <span className="flex items-baseline gap-2" data-testid="summary-last">
           {label("Last measured")}
           <span className="tabular text-sm">
-            {measuredAt(lastPointFields.timestamp)}
+            {measuredAt(lastPoint.timestamp)}
           </span>
-          <span className="tabular text-sm">
-            <ApChip hue={lastPointFields.hue} mono={!lastPointFields.name}>
-              {lastPointFields.name || formatMacAddress(lastPointFields.bssid)}
+          {lastBssid && (
+            <ApChip hue={lastApHue} mono={!lastApName}>
+              {lastApName || formatMacAddress(lastBssid)}
             </ApChip>
-            {}
-          </span>
+          )}
         </span>
       )}
     </section>
