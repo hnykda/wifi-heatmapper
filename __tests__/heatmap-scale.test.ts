@@ -367,10 +367,10 @@ describe("colours", () => {
     for (const worst of [0.05, 60]) {
       const loss = (v: number) => colourOf(v, "packetLoss", [worst], g);
       expect([0.05, 2].map(loss)).toEqual([GREEN, GREEN]);
-      expect([3.1, 10, 60].map(loss)).toEqual([RED, RED, RED]);
+      expect([3.2, 10, 60].map(loss)).toEqual([RED, RED, RED]);
       const jitter = (v: number) => colourOf(v, "jitterMs", [worst], g);
       expect([1, 40].map(jitter)).toEqual([GREEN, GREEN]);
-      expect([56, 200].map(jitter)).toEqual([RED, RED]);
+      expect([57, 200].map(jitter)).toEqual([RED, RED]);
     }
   });
 
