@@ -762,6 +762,27 @@ export const surveyImportSchema = z.looseObject({
   floorplanImageName: z.string().min(1),
 });
 
+/** The version of the exported file (survey + floor plan image). */
+export const EXPORT_VERSION = 1;
+
+/**
+ * POST /api/surveys/import: an exported survey (survey-transfer.ts). The
+ * survey's own fields are read leniently later, like any survey file.
+ * Exports from before 1.1 have no version and no image.
+ */
+export const surveyExportSchema = z.looseObject({
+  floorplanImageName: z.string().min(1),
+  surveyPoints: z.array(z.unknown()),
+  exportVersion: z.int().min(1).optional(),
+  floorplanImage: z
+    .object({ mimeType: z.string(), data: z.string() })
+    .optional(),
+});
+
+/** What GET /api/surveys/[name]/export answers. */
+export type SurveyExport = SurveyDocument &
+  Pick<z.output<typeof surveyExportSchema>, "exportVersion" | "floorplanImage">;
+
 /**
  * POST /api/settings/copy?from=&to=&parts= (the query string, as an object).
  * parts is a comma-separated list of COPY_PARTS names.

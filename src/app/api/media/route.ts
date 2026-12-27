@@ -10,6 +10,7 @@
 import { NextResponse } from "next/server";
 import { mkdir, readdir, writeFile, access } from "fs/promises";
 import path from "path";
+import { MAX_IMAGE_BYTES, megabytes } from "@/lib/floorplan-files";
 import {
   getMediaDir,
   isImageFileName,
@@ -47,6 +48,15 @@ export async function POST(req: Request) {
     return NextResponse.json(
       { error: "Only PNG, JPEG or WebP images can be used as floor plans." },
       { status: 400 },
+    );
+  }
+
+  if (file.size > MAX_IMAGE_BYTES) {
+    return NextResponse.json(
+      {
+        error: `The image is too large (at most ${megabytes(MAX_IMAGE_BYTES)} MB).`,
+      },
+      { status: 413 },
     );
   }
 

@@ -133,8 +133,13 @@ async function write(floorPlan: string, survey: SurveyDocument) {
   await mkdir(getSurveysDir(), { recursive: true });
   const filePath = surveyPath(floorPlan);
   const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  await writeFile(tmpPath, JSON.stringify(survey, null, 2));
-  await rename(tmpPath, filePath);
+  try {
+    await writeFile(tmpPath, JSON.stringify(survey, null, 2));
+    await rename(tmpPath, filePath);
+  } catch (err) {
+    await unlink(tmpPath).catch(() => {});
+    throw err;
+  }
 }
 
 /**
@@ -142,14 +147,24 @@ async function write(floorPlan: string, survey: SurveyDocument) {
  * fn gets a fresh copy (a new survey if there is no file: newSurvey(), or
  * the plain defaults with `inherit: false`) and returns the next version.
  * It may throw SurveyChangeError to refuse; nothing is written then.
+ * With `mustBeNew`, a survey that exists is refused (409).
  */
 export function mutate(
   floorPlan: string,
   fn: (survey: SurveyDocument) => SurveyDocument | Promise<SurveyDocument>,
-  { inherit = true }: { inherit?: boolean } = {},
+  {
+    inherit = true,
+    mustBeNew = false,
+  }: { inherit?: boolean; mustBeNew?: boolean } = {},
 ): Promise<SurveyDocument> {
   return withLock(floorPlan, async () => {
     const existing = await read(floorPlan);
+    if (existing && mustBeNew) {
+      throw new SurveyChangeError(
+        `There is already a survey for "${floorPlan}"`,
+        409,
+      );
+    }
     const created = existing
       ? null
       : inherit
@@ -254,6 +269,26 @@ export function replace(
   return mutate(floorPlan, () => parseSurveyFile(survey, floorPlan, sameFile), {
     inherit: false,
   });
+}
+
+/**
+ * create() - save a whole survey for a floor plan that has none (import);
+ * never overwrites one (409). The survey takes the floor plan's name.
+ */
+export function create(
+  floorPlan: string,
+  survey: Record<string, unknown>,
+): Promise<SurveyDocument> {
+  return mutate(
+    floorPlan,
+    () =>
+      parseSurveyFile(
+        { ...survey, floorplanImageName: floorPlan },
+        floorPlan,
+        sameFile,
+      ),
+    { inherit: false, mustBeNew: true },
+  );
 }
 
 /** Delete the survey file; a missing one is not an error. */
