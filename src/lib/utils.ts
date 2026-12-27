@@ -98,6 +98,15 @@ export const snrOf = (
   return wifi.rssi - noise;
 };
 
+/**
+ * isNoSignal - a spot saved as "no signal": 0% and no RSSI. The RSSI stays
+ * 0, which means "no reading" everywhere, so nothing averages, subtracts or
+ * exports a dBm value nobody measured.
+ */
+export const isNoSignal = (
+  wifi: Pick<WifiResults, "rssi" | "signalStrength">,
+): boolean => wifi.signalStrength === 0 && wifi.rssi === 0;
+
 export const toMbps = (value: number): string => {
   return `${(value / 1000000).toFixed(2)}`;
 };

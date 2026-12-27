@@ -414,7 +414,8 @@ Each point looks like this (shortened):
 
 `label` is the name given to the point in the app or with `update_point`,
 or `null`. `noiseDbm` and `snrDb` are `null` where the system reports no noise
-(Windows, some Linux drivers). A test is `null` when it did not run (signal
+(Windows, some Linux drivers). `rssiDbm` is `null`, with `signalPercent` 0,
+at a spot saved as no signal (Wi-Fi was not connected there). A test is `null` when it did not run (signal
 only, no iperf3 server, or it failed); a test that ran and got nothing
 through is `{ "mbps": 0 }`, a dead spot. `channel`, `bandGHz`,
 `channelWidthMHz` and `txRateMbps` are `null` where the system did not

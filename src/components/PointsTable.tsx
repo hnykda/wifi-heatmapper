@@ -59,6 +59,7 @@ import {
 import { getColorAt, objectToRGBAString } from "@/lib/utils-gradient";
 import {
   formatMacAddress,
+  isNoSignal,
   rssiToPercentage,
   snrOf,
   validNoise,
@@ -132,6 +133,9 @@ interface SurveyPointsTableProps {
 const toMbps = (test: IperfTestProperty | null) =>
   test ? Math.round((test.bitsPerSecond / 1_000_000) * 100) / 100 : null;
 const mbps = (v: number | null) => (v === null ? "—" : v.toFixed(2));
+
+/** An RSSI of 0 is no reading: it sorts as the weakest, not the strongest. */
+const sortableRssi = (row: Row) => row.rssi || -1000;
 
 const SPEED_COLUMNS = new Set([
   "tcpDownloadMbps",
@@ -277,14 +281,21 @@ const SurveyPointsTable: React.FC<SurveyPointsTableProps> = ({
               background: signalColor(getValue<number>(), settings.gradient),
             }}
           />
-          {getValue<number>()}
+          {isNoSignal(row.original.origPoint.wifiData)
+            ? "No signal"
+            : getValue<number>()}
           {!row.original.isEnabled && (
             <span className="sr-only"> (ignored)</span>
           )}
         </span>
       ),
     },
-    { accessorKey: "rssi", header: "Signal dBm" },
+    {
+      accessorKey: "rssi",
+      header: "Signal dBm",
+      cell: ({ getValue }) => getValue<number>() || "—", // 0: no reading
+      sortFn: (a, b) => sortableRssi(a.original) - sortableRssi(b.original),
+    },
     {
       accessorKey: "noise",
       header: "Noise dBm",

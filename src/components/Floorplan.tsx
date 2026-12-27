@@ -22,6 +22,7 @@ import {
   getDefaultWifiResults,
   getDefaultIperfResults,
   iperfTestResult,
+  isNoSignal,
   percentageToRssi,
 } from "@/lib/utils";
 import { AccessPoint, Gradient, SurveyPoint } from "@/lib/types";
@@ -44,9 +45,8 @@ type MarkerSizes = ReturnType<typeof markerSizes>;
 /** What is selected on the plan: a measurement or an access point marker. */
 type Selected = { kind: "point" | "ap"; id: string };
 
-/** An access point marker being dragged, in image coords. */
-type ApDrag = {
-  id: string;
+/** An access point marker or the selected point being dragged (image coords). */
+type MarkerDrag = Selected & {
   pointerId: number;
   /** where the press started, in CSS px */
   startX: number;
@@ -59,7 +59,7 @@ type ApDrag = {
 };
 
 /** Movement (CSS px) after which pressing a marker drags it (useZoomPan's). */
-const AP_DRAG_THRESHOLD = { mouse: 4, touch: 8 };
+const MARKER_DRAG_THRESHOLD = { mouse: 4, touch: 8 };
 
 /** An access point marker's width, from the measurement dot's radius. */
 const apSize = (sizes: MarkerSizes) => sizes.R * 2.8;
@@ -123,7 +123,7 @@ function drawPoint(
   }
 
   // label
-  const text = `${wifi.signalStrength}%`;
+  const text = isNoSignal(wifi) ? "No signal" : `${wifi.signalStrength}%`;
   ctx.font = `600 ${font}px ui-sans-serif, system-ui, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
@@ -187,7 +187,7 @@ export default function ClickableFloorplan() {
   // the next click on the plan places an access point (for this plan)
   const [placingOn, setPlacingOn] = useState<string | null>(null);
   const placing = placingOn !== null && placingOn === path;
-  const [apDrag, setApDrag] = useState<ApDrag | null>(null);
+  const [drag, setDrag] = useState<MarkerDrag | null>(null);
   // a marker was just dragged: the click that follows is not a click
   const swallowClick = useRef(false);
 
@@ -204,7 +204,7 @@ export default function ClickableFloorplan() {
   });
   const { frame, scale, offsetX, offsetY, fit, zoom } = zp;
   const imageWidth = image?.naturalWidth ?? 0;
-  const [hovering, setHovering] = useState<"point" | "ap" | null>(null);
+  const [hovering, setHovering] = useState<"point" | "draggable" | null>(null);
 
   // The server measures and saves the point; reload the survey to show it
   const measurement = useMeasurement(
@@ -291,9 +291,10 @@ export default function ClickableFloorplan() {
       coverOf !== null &&
       settings.surveyPoints.some((p) => servedBy(coverOf, p));
     for (const p of settings.surveyPoints) {
+      const moved = drag?.kind === "point" && drag.id === p.id && drag.at;
       drawPoint(
         ctx,
-        p,
+        moved ? { ...p, ...moved } : p,
         sizes,
         p.id === selectedId,
         settings.gradient,
@@ -302,7 +303,8 @@ export default function ClickableFloorplan() {
     }
     // access points on top: there are few, and they are what you look for
     for (const ap of settings.accessPoints) {
-      const at = apDrag?.id === ap.id && apDrag.at ? apDrag.at : ap;
+      const at =
+        drag?.kind === "ap" && drag.id === ap.id && drag.at ? drag.at : ap;
       drawAccessPointMarker(ctx, at.x, at.y, apSize(sizes), {
         icon: ap.icon,
         label: accessPointName(ap),
@@ -314,7 +316,7 @@ export default function ClickableFloorplan() {
     image,
     settings.surveyPoints,
     settings.accessPoints,
-    apDrag,
+    drag,
     selectedApId,
     selectedAp,
     frame.width,
@@ -445,50 +447,55 @@ export default function ClickableFloorplan() {
     select(null);
   };
 
-  // Pressing a marker drags it instead of panning the plan
+  // Pressing an access point marker, or the point whose details are open,
+  // drags it instead of panning the plan. Any other point pans, so a point
+  // never moves by accident.
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     // a click only follows the press it belongs to
     swallowClick.current = false;
-    if (!image || placing || apDrag) return;
+    if (!image || placing || drag) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     const pt = toImageCoords(e);
     const ap = hitTestAp(pt);
-    if (!ap) return; // the viewport pans
+    const point = ap ? undefined : hitTest(pt);
+    const target = ap ?? (point?.id === selectedId ? point : undefined);
+    if (!target) return; // the viewport pans
     e.stopPropagation();
-    setApDrag({
-      id: ap.id,
+    setDrag({
+      kind: ap ? "ap" : "point",
+      id: target.id,
       pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
-      dx: ap.x - pt.x,
-      dy: ap.y - pt.y,
+      dx: target.x - pt.x,
+      dy: target.y - pt.y,
       at: null,
     });
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (apDrag && apDrag.pointerId === e.pointerId) {
+    if (drag && drag.pointerId === e.pointerId) {
       e.stopPropagation();
-      if (!apDrag.at) {
+      if (!drag.at) {
         const threshold =
           e.pointerType === "mouse"
-            ? AP_DRAG_THRESHOLD.mouse
-            : AP_DRAG_THRESHOLD.touch;
+            ? MARKER_DRAG_THRESHOLD.mouse
+            : MARKER_DRAG_THRESHOLD.touch;
         const moved = Math.hypot(
-          e.clientX - apDrag.startX,
-          e.clientY - apDrag.startY,
+          e.clientX - drag.startX,
+          e.clientY - drag.startY,
         );
         if (moved < threshold) return;
         e.currentTarget.setPointerCapture?.(e.pointerId);
       }
       const pt = toImageCoords(e);
-      setApDrag({
-        ...apDrag,
+      setDrag({
+        ...drag,
         at: {
-          x: Math.min(imageWidth, Math.max(0, Math.round(pt.x + apDrag.dx))),
+          x: Math.min(imageWidth, Math.max(0, Math.round(pt.x + drag.dx))),
           y: Math.min(
             image?.naturalHeight ?? 0,
-            Math.max(0, Math.round(pt.y + apDrag.dy)),
+            Math.max(0, Math.round(pt.y + drag.dy)),
           ),
         },
       });
@@ -496,13 +503,17 @@ export default function ClickableFloorplan() {
   };
 
   const handlePointerEnd = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!apDrag || apDrag.pointerId !== e.pointerId) return;
+    if (!drag || drag.pointerId !== e.pointerId) return;
     e.stopPropagation();
-    if (apDrag.at) {
+    if (drag.at) {
       swallowClick.current = true;
-      if (e.type === "pointerup") changeAccessPoint(apDrag.id, apDrag.at);
+      if (e.type === "pointerup") {
+        const point = settings.surveyPoints.find((p) => p.id === drag.id);
+        if (drag.kind === "ap") changeAccessPoint(drag.id, drag.at);
+        else if (point) surveyPointActions.update(point, drag.at);
+      }
     }
-    setApDrag(null);
+    setDrag(null);
   };
 
   // Escape stops placing an access point
@@ -530,13 +541,34 @@ export default function ClickableFloorplan() {
     const job = measurement.job;
     if (!job) return;
     updateSettings({ sudoerPassword: password });
-    void measurement.start(job.x, job.y, measureOptions(password));
+    void measurement.start(
+      job.x,
+      job.y,
+      measureOptions(password),
+      job.replaces,
+    );
   };
+
+  /** Measure a point again: the server replaces its reading. */
+  const measureAgain = (point: SurveyPoint) =>
+    void measurement.start(
+      point.x,
+      point.y,
+      measureOptions(settings.sudoerPassword),
+      point.id,
+    );
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!image || placing) return;
     const pt = toImageCoords(e);
-    setHovering(hitTestAp(pt) ? "ap" : hitTest(pt) ? "point" : null);
+    const point = hitTest(pt);
+    setHovering(
+      hitTestAp(pt) || (point && point.id === selectedId)
+        ? "draggable"
+        : point
+          ? "point"
+          : null,
+    );
   };
 
   /* ---------- sample data (mock mode only) ---------- */
@@ -592,8 +624,10 @@ export default function ClickableFloorplan() {
   /* ---------- popup placement ---------- */
 
   const popupStyle = ((): React.CSSProperties => {
-    const anchor = selectedAp ?? selectedPoint;
-    if (!anchor) return {};
+    const selectedItem = selectedAp ?? selectedPoint;
+    if (!selectedItem) return {};
+    // the details follow a point while it is dragged
+    const anchor = drag?.kind === "point" && drag.at ? drag.at : selectedItem;
     // next to the point; at the frame's edge when it is panned out of view
     const cw = frame.width;
     const ch = frame.height;
@@ -601,7 +635,7 @@ export default function ClickableFloorplan() {
     const px = Math.min(cw, Math.max(0, at.x));
     const py = Math.min(ch, Math.max(0, at.y));
     const POPUP_W = selectedAp ? 320 : 288; // w-80, w-72
-    const POPUP_H = selectedAp ? 470 : 260;
+    const POPUP_H = selectedAp ? 470 : 300;
     const GAP = selectedAp ? 30 : 14; // clear of the marker and its name
     const flipX = px + GAP + POPUP_W > cw && px - GAP - POPUP_W >= 0;
     const top = Math.min(Math.max(8, py - 40), Math.max(8, ch - POPUP_H));
@@ -720,6 +754,8 @@ export default function ClickableFloorplan() {
                     point={selectedPoint}
                     settings={settings}
                     surveyPointActions={surveyPointActions}
+                    measuring={measuring}
+                    onMeasureAgain={measureAgain}
                     onClose={() => select(null)}
                   />
                 )}
@@ -740,11 +776,11 @@ export default function ClickableFloorplan() {
             className={cn(
               "absolute inset-0 block h-full w-full",
               !image && "hidden",
-              zp.dragging || apDrag?.at
+              zp.dragging || drag?.at
                 ? "cursor-grabbing"
                 : placing
                   ? "cursor-crosshair"
-                  : hovering === "ap"
+                  : hovering === "draggable"
                     ? "cursor-grab"
                     : hovering === "point"
                       ? "cursor-pointer"
@@ -775,6 +811,9 @@ export default function ClickableFloorplan() {
           onCancel={measurement.cancel}
           measureSpeed={settings.measureSpeed}
           onRetryWithPassword={retryWithPassword}
+          onSaveNoSignal={
+            measurement.notConnected ? measurement.saveNoSignal : undefined
+          }
         />
       )}
     </div>

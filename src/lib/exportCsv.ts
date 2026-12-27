@@ -6,7 +6,7 @@ import { snrOf, validNoise } from "./utils";
 const toMbps = (test: IperfTestProperty | null) =>
   test ? Math.round((test.bitsPerSecond / 1_000_000) * 100) / 100 : "";
 
-/** Channel, band, width and TX rate are never really 0: 0 means unknown. */
+/** RSSI, channel, band, width and TX rate are never really 0: 0 means unknown. */
 const known = (n: number) => (n ? n : "");
 
 function csvCell(v: unknown): string {
@@ -61,7 +61,7 @@ export function surveyPointsToCsv(
       p.x,
       p.y,
       w.signalStrength,
-      w.rssi,
+      known(w.rssi),
       validNoise(w.noise) ?? "",
       snrOf(w) ?? "",
       w.ssid,

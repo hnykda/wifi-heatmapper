@@ -14,6 +14,12 @@ import type {
   SurveyPointPatch,
 } from "./types";
 
+/** What a measurement gives a point. */
+export type PointReading = Pick<
+  NewSurveyPoint,
+  "wifiData" | "iperfData" | "timestamp" | "nearby"
+>;
+
 /** The settings PATCH /api/settings can change (settingsPatchSchema). */
 export const SETTINGS_PATCH_KEYS = [
   "measureSpeed",
@@ -167,6 +173,27 @@ export function updatePoint<T extends SurveyDocument>(
     surveyPoints: survey.surveyPoints.map((p) =>
       p.id === id ? { ...p, ...patch, id } : p,
     ),
+  };
+}
+
+/**
+ * Replace what was measured at a point (measured again in place); its id,
+ * name, position and on/off switch stay. A scan of the reading before is
+ * dropped if the new one has none. Null if there is no point with that id.
+ */
+export function replaceReading<T extends SurveyDocument>(
+  survey: T,
+  id: string,
+  reading: PointReading,
+): T | null {
+  if (!survey.surveyPoints.some((p) => p.id === id)) return null;
+  return {
+    ...survey,
+    surveyPoints: survey.surveyPoints.map((p) => {
+      if (p.id !== id) return p;
+      const { nearby: _stale, ...kept } = p;
+      return { ...kept, ...reading };
+    }),
   };
 }
 

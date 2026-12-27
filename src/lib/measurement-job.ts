@@ -5,7 +5,8 @@
  * measurement (iperfRunner.runSurveyTests) with its own AbortController,
  * and when it finishes the server saves the point itself through
  * survey-store, so closing or reloading the tab doesn't lose it. A
- * cancelled job never saves anything.
+ * cancelled job never saves anything. A job started for a point that is
+ * already there (pointId) replaces that point's reading instead.
  *
  * Progress goes to every open /api/events stream (a set of listeners), and
  * every event names its job, so a tab only follows the job it is watching.
@@ -23,10 +24,11 @@ import type {
 } from "./types";
 import type { MeasureOptions, MeasureResult } from "./iperfRunner";
 import * as store from "./survey-store";
-import { addPoint } from "./survey-ops";
+import { addPoint, replaceReading, type PointReading } from "./survey-ops";
 import { recordMeasurement } from "./diagnostics-state";
 import { measuresSpeed } from "./measurement-mode";
 import { reportMeasurement } from "./telemetry";
+import { getDefaultIperfResults, getDefaultWifiResults } from "./utils";
 import { getLogger } from "./logger";
 
 const logger = getLogger("measurement-job");
@@ -51,9 +53,14 @@ interface Job {
   state: MeasurementState;
   startedAt: string;
   progress: MeasurementEvent | null;
+  /** the point being measured again; missing: a new point */
+  replaces?: string;
+  /** the saved point */
   pointId?: string;
   warning?: string;
   error?: string;
+  /** failed because Wi-Fi is not connected: saveNoSignal() may save it */
+  notConnected?: boolean;
   abortController: AbortController;
   /** resolves when the measurement code has returned (after a cancel too) */
   settled: Promise<void>;
@@ -87,9 +94,11 @@ function snapshot(job: Job): MeasurementJobStatus {
     state: job.state,
     startedAt: job.startedAt,
     progress: job.progress,
+    ...(job.replaces ? { replaces: job.replaces } : {}),
     ...(job.pointId ? { pointId: job.pointId } : {}),
     ...(job.warning ? { warning: job.warning } : {}),
     ...(job.error ? { error: job.error } : {}),
+    ...(job.notConnected ? { notConnected: true } : {}),
   };
 }
 
@@ -126,6 +135,7 @@ function publish(job: Job, event: MeasurementEvent) {
     x: job.x,
     y: job.y,
     state: job.state,
+    ...(job.replaces ? { replaces: job.replaces } : {}),
   };
   job.progress = full;
   broadcast(full);
@@ -151,6 +161,8 @@ export interface StartRequest {
   survey: string;
   x: number;
   y: number;
+  /** measure this point again instead of adding one */
+  pointId?: string;
   settings: PartialHeatmapSettings;
 }
 
@@ -197,6 +209,7 @@ export async function startMeasurement(
     survey: request.survey,
     x: request.x,
     y: request.y,
+    ...(request.pointId ? { replaces: request.pointId } : {}),
     state: "running",
     startedAt: new Date().toISOString(),
     progress: null,
@@ -242,7 +255,7 @@ export function stopMeasurement(id?: string): boolean {
 function finish(
   job: Job,
   state: "done" | "error" | "cancelled",
-  details: { pointId?: string; warning?: string; error?: string } = {},
+  details: Pick<Job, "pointId" | "warning" | "error" | "notConnected"> = {},
   fields = job.progress?.fields,
 ) {
   if (isFinished(job.state)) return; // e.g. cancelled while it was ending
@@ -266,16 +279,58 @@ function finish(
     ...(fields ? { fields } : {}),
     ...(details.warning ? { warning: details.warning } : {}),
     ...(details.pointId ? { pointId: details.pointId } : {}),
+    ...(details.notConnected ? { notConnected: true } : {}),
   });
+}
+
+/** Save a reading as the job's point, new or measured again; returns its id. */
+async function savePoint(
+  job: Job,
+  measured: Omit<PointReading, "timestamp">,
+): Promise<string> {
+  const reading: PointReading = { ...measured, timestamp: Date.now() };
+  let pointId = "";
+  await store.mutate(job.survey, (survey) => {
+    if (job.replaces) {
+      const next = replaceReading(survey, job.replaces, reading);
+      if (!next) {
+        throw new store.SurveyChangeError(
+          "This point was deleted, so the new reading was not saved.",
+          404,
+        );
+      }
+      pointId = job.replaces;
+      return next;
+    }
+    const next = addPoint(survey, {
+      id: "",
+      x: job.x,
+      y: job.y,
+      isEnabled: true,
+      ...reading,
+    });
+    pointId = next.surveyPoints[next.surveyPoints.length - 1].id;
+    return next;
+  });
+  return pointId;
 }
 
 async function run(job: Job, settings: PartialHeatmapSettings, runner: Runner) {
   const { signal } = job.abortController;
   const speedTests = measuresSpeed(settings);
-  const fail = (error: string, fields?: MeasureResult["fields"]) => {
+  const fail = (
+    error: string,
+    fields?: MeasureResult["fields"],
+    notConnected?: boolean,
+  ) => {
     if (isFinished(job.state)) return;
     recordMeasurement({ ok: false, speedTests, error });
-    finish(job, "error", { error }, fields);
+    finish(
+      job,
+      "error",
+      { error, ...(notConnected ? { notConnected } : {}) },
+      fields,
+    );
   };
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -308,7 +363,7 @@ async function run(job: Job, settings: PartialHeatmapSettings, runner: Runner) {
     return;
   }
   const { wifiData, iperfData, nearby, status, warning, fields } = result;
-  if (status) return fail(status, fields);
+  if (status) return fail(status, fields, result.notConnected);
   if (!wifiData || !iperfData) {
     return fail("The measurement returned no data.", fields);
   }
@@ -316,23 +371,19 @@ async function run(job: Job, settings: PartialHeatmapSettings, runner: Runner) {
   job.state = "saving";
   let pointId = "";
   try {
-    await store.mutate(job.survey, (survey) => {
-      const next = addPoint(survey, {
-        id: "",
-        x: job.x,
-        y: job.y,
-        wifiData,
-        iperfData,
-        timestamp: Date.now(),
-        isEnabled: true,
-        ...(nearby ? { nearby } : {}),
-      });
-      pointId = next.surveyPoints[next.surveyPoints.length - 1].id;
-      return next;
+    pointId = await savePoint(job, {
+      wifiData,
+      iperfData,
+      ...(nearby ? { nearby } : {}),
     });
   } catch (err) {
     logger.error(`Could not save measurement ${job.id}: ${err}`);
-    return fail(`The measurement could not be saved: ${err}`, fields);
+    return fail(
+      err instanceof store.SurveyChangeError
+        ? err.message
+        : `The measurement could not be saved: ${err}`,
+      fields,
+    );
   }
   recordMeasurement({
     ok: true,
@@ -341,6 +392,40 @@ async function run(job: Job, settings: PartialHeatmapSettings, runner: Runner) {
   });
   reportMeasurement({ speedTests }); // if on; background
   finish(job, "done", { pointId, ...(warning ? { warning } : {}) }, fields);
+}
+
+/**
+ * Save the spot of a job that failed because Wi-Fi is not connected, as a
+ * point without signal: 0%, no RSSI (0, "no reading" everywhere) and no
+ * speed tests. A job that was measuring a point again replaces its reading.
+ * Returns null if this job can't be saved so; throws if saving fails.
+ */
+export async function saveNoSignal(
+  id: string,
+): Promise<MeasurementJobStatus | null> {
+  const job = hub().jobs.get(id);
+  if (!job || job.state !== "error" || !job.notConnected) return null;
+  job.state = "saving"; // so a second request can't save it twice
+  let pointId: string;
+  try {
+    pointId = await savePoint(job, {
+      wifiData: getDefaultWifiResults(),
+      iperfData: getDefaultIperfResults(),
+    });
+  } catch (err) {
+    job.state = "error";
+    throw err;
+  }
+  delete job.error;
+  delete job.notConnected;
+  job.progress = {
+    type: "update",
+    header: "Saving",
+    status: "Signal strength: No signal",
+    fields: { strength: "No signal", tcp: "Off", udp: "Off", mode: "signal" },
+  };
+  finish(job, "done", { pointId });
+  return snapshot(job);
 }
 
 /**

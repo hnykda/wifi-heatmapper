@@ -178,7 +178,10 @@ export interface MeasurementEvent {
   // set when the reading is saved without speed although the survey wants it
   warning?: string;
   state?: MeasurementState; // set on "done"
-  pointId?: string; // "done" and saved: the new point's id
+  pointId?: string; // "done" and saved: the point's id
+  replaces?: string; // measuring this point again: its id
+  // "error" because Wi-Fi is not connected: can be saved as no signal
+  notConnected?: boolean;
 }
 
 /** GET /api/start-task?action=status&id=<job id> */
@@ -191,8 +194,10 @@ export interface MeasurementJobStatus {
   startedAt: string; // ISO time
   progress: MeasurementEvent | null; // the latest event
   pointId?: string; // done: the saved point
+  replaces?: string; // measuring this point again: its id
   warning?: string; // done: saved without speed, and why
   error?: string; // error: why there is no point
+  notConnected?: boolean; // error: Wi-Fi is not connected
 }
 
 export type ScannerSettings = {
@@ -216,6 +221,8 @@ export interface SurveyPointActions {
 export interface WifiScanResults {
   SSIDs: WifiResults[]; // potentially empty
   reason: string; // if noErr "", otherwise an explanation
+  // the reason is that Wi-Fi is on but not connected (not-connected.ts)
+  notConnected?: boolean;
 }
 
 export interface WifiActions {

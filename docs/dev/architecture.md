@@ -221,7 +221,9 @@ at a time.
 * `POST /api/start-task?action=start` with `{ survey, x, y, settings }`
   starts one for that spot and answers `{ jobId }`, or 409 (with the
   running job's id) while another measures or saves. A job that was just
-  cancelled gets a few seconds to finish stopping first.
+  cancelled gets a few seconds to finish stopping first. With `pointId`
+  that point is measured again: `replaceReading()` swaps its reading and
+  keeps the rest; if the point is gone by then, the job ends in `error`.
 * The job runs `runSurveyTests()` (_lib/iperfRunner.ts_) with the job's
   `AbortSignal`. The signal is passed to every command it runs, so
   `POST /api/start-task?action=stop` with `{ jobId }` kills a running
@@ -233,6 +235,11 @@ at a time.
   becomes `done` with the new point's id. The browser doesn't save it, so
   closing or reloading the tab mid-measurement loses nothing. Errors end
   in `error`, and nothing is saved. A job is stopped after 10 minutes.
+* A job that failed because Wi-Fi is on but not connected carries
+  `notConnected` (the scanners set it, see _lib/not-connected.ts_; never
+  matched from the message). `POST /api/start-task?action=save-no-signal`
+  with its `{ jobId }` then saves the spot with signal 0% and RSSI 0,
+  which means "no reading" everywhere; `isNoSignal()` recognises it.
 * `GET /api/events` is a server-sent event stream. Every open stream (one
   per tab) gets every event: the job keeps a set of listeners. Connecting
   changes nothing about a running job; a stream that connects while one

@@ -797,6 +797,8 @@ export const startTaskSchema = z.strictObject({
   survey: z.string().trim().min(1),
   x: finite.min(0),
   y: finite.min(0),
+  // measure this point again: the reading replaces the one it has
+  pointId: z.string().min(1).optional(),
   settings: z.object({
     // missing: derived from the server (localhost or empty = signal only)
     measureSpeed: z.boolean().optional(),
@@ -811,6 +813,11 @@ export const startTaskSchema = z.strictObject({
     sudoerPassword: z.string().default(""),
     iperfCommands: iperfCommandsSchema,
   }),
+});
+
+/** POST /api/start-task?action=save-no-signal */
+export const saveNoSignalSchema = z.strictObject({
+  jobId: z.string().min(1),
 });
 
 /* ---------- usage counts (telemetry.ts) ---------- */
@@ -866,7 +873,7 @@ export const mockScenarioSchema = z.strictObject({
   /**
    * ok; needs-sudo: refused without a sudo password (and with one other
    * than `sudoPassword`, if set); wrong-sudo: every password is refused;
-   * not-connected: Wi-Fi is off; error: reading Wi-Fi fails (`wifiError`)
+   * not-connected: Wi-Fi is on but not connected; error: reading Wi-Fi fails (`wifiError`)
    */
   wifi: z
     .enum(["ok", "needs-sudo", "wrong-sudo", "not-connected", "error"])

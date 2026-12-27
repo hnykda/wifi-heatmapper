@@ -8,7 +8,7 @@ import { hasSpeedData, parseServerAddress } from "@/lib/measurement-mode";
 import { withMarkerNames } from "@/lib/access-points";
 import { apHues, apKeyFor, apNameFor } from "@/lib/apName";
 import { SurveyPoint } from "@/lib/types";
-import { cn, formatMacAddress } from "@/lib/utils";
+import { cn, formatMacAddress, isNoSignal } from "@/lib/utils";
 import type { TabId } from "./AppShell";
 
 /** The time today, else the date and time (the year only if not this year). */
@@ -72,7 +72,7 @@ export function SurveyBar({
     ? null
     : !serverSet
       ? "No speed test server set"
-      : newest && !hasSpeedData(newest)
+      : newest && !hasSpeedData(newest) && !isNoSignal(newest.wifiData)
         ? "Newest point has no speed"
         : null;
 
