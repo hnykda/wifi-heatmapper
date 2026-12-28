@@ -185,9 +185,8 @@ reading replaces the old one; the point keeps its name, its place and
 whether it is used in the heat maps. If you cancel or the measurement
 fails, the old reading stays.
 
-**Move a misplaced point**: click its dot so its details are open, then
-drag it to where you measured. Its measured values don't change. A point
-whose details are closed doesn't move; dragging there moves the plan.
+**Move a misplaced point**: drag its dot to where you measured. Its measured
+values don't change.
 
 **No Wi-Fi at a spot?** When your computer is not connected there, the
 measurement can't read a signal. If that is because the Wi-Fi doesn't reach
@@ -245,8 +244,8 @@ closer:
   or touch screen, to zoom in or out where the pointer is. The wheel alone
   scrolls the page as usual;
 * drag the plan to move around it. A drag never measures or selects a
-  point; only a click that stays put does. Dragging an access point
-  marker, or the point whose details are open, moves that instead;
+  point; only a click that stays put does. Dragging a point or an access
+  point marker moves that instead;
 * after clicking the plan (or tabbing to it), **+** and **-** zoom, **0**
   fits and the arrow keys move around.
 
@@ -377,8 +376,9 @@ wheel or a pinch, dragging, and **+** / **-** / **0**.
 Find out whether moving a router, adding an access point or changing a setting
 helped:
 
-1. On the **Heat maps** tab, click **Keep as before**. The app keeps every
-   point's reading.
+1. On the **Heat maps** tab, click **Keep as before**, above the maps. The
+   app keeps every point's reading. Do this first: measuring a point again
+   replaces its reading.
 2. Make your change.
 3. On the **Floor plan** tab, stand at each point again, click its dot and
    choose **Measure again**. You don't have to do them all.

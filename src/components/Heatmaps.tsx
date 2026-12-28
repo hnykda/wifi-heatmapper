@@ -952,8 +952,6 @@ export function Heatmaps() {
             </label>
           )}
 
-          <StartComparison />
-
           <p className="text-xs text-muted-foreground">
             {enabledPoints.length} of {points.length} point
             {points.length === 1 ? "" : "s"} used
@@ -963,7 +961,10 @@ export function Heatmaps() {
 
         <div className="min-w-0 space-y-5">
           <ComparisonResult />
-          <SurveyFindings />
+          <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4 empty:hidden">
+            <SurveyFindings />
+            <StartComparison />
+          </div>
           <div
             className={cn(
               "grid gap-5",

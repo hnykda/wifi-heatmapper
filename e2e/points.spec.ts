@@ -138,7 +138,7 @@ test("other failures don't offer to save no signal", async ({ page, mock }) => {
   }
 });
 
-test("the selected point can be dragged, another one can't", async ({
+test("a point can be dragged with its details closed or open", async ({
   page,
   mock,
 }) => {
@@ -162,17 +162,24 @@ test("the selected point can be dragged, another one can't", async ({
     await page.mouse.up();
   };
 
-  // not selected: nothing moves, nothing is measured or selected
+  // details closed: it moves, with one save; that doesn't open them, and
+  // nothing is measured
   const details = page.getByTestId("point-details");
   await drag([0.3, 0.4], [0.6, 0.6]);
+  await expect.poll(read).toEqual([
+    {
+      ...before,
+      x: expect.closeTo(480, -1),
+      y: expect.closeTo(300, -1),
+    },
+  ]);
   await expect(details).toHaveCount(0);
-  expect(await read()).toEqual([before]);
-  expect(patches).toEqual([]);
+  expect(patches).toHaveLength(1);
 
-  // selected: it moves, with one save, and stays selected
-  await clickAt(page, 0.3, 0.4);
+  // details open: the same, and they stay open
+  await clickAt(page, 0.6, 0.6);
   await expect(details).toBeVisible();
-  await drag([0.3, 0.4], [0.2, 0.7]);
+  await drag([0.6, 0.6], [0.2, 0.7]);
   await expect(details).toContainText("x 160, y 350");
   await expect.poll(read).toEqual([
     {
@@ -181,10 +188,10 @@ test("the selected point can be dragged, another one can't", async ({
       y: expect.closeTo(350, -1),
     },
   ]);
-  expect(patches).toHaveLength(1);
+  expect(patches).toHaveLength(2);
 
   // dropped outside the plan: kept at its edge
   await drag([0.2, 0.7], [-0.03, 0.7]);
   await expect.poll(async () => (await read())[0].x).toBe(0);
-  expect(patches).toHaveLength(2);
+  expect(patches).toHaveLength(3);
 });

@@ -3,13 +3,17 @@ import { useSettings } from "@/components/GlobalSettings";
 import { Button } from "@/components/ui/button";
 import { compareReadings } from "@/lib/comparison";
 
-/** Starts a comparison, among the heat map controls. */
+/** Starts a comparison, next to "What this shows". */
 export function StartComparison() {
   const { settings, surveyPointActions } = useSettings();
   const points = settings.surveyPoints;
   if (points.length === 0 || points.some((p) => p.before)) return null;
   return (
-    <div className="space-y-1.5" data-testid="comparison-start">
+    <section
+      aria-label="Before and after"
+      className="max-w-80 space-y-1.5"
+      data-testid="comparison-start"
+    >
       <h2 className="text-sm font-medium">Before and after</h2>
       <p className="text-xs text-muted-foreground">
         About to move a router or add one? Keep these readings, then measure the
@@ -23,7 +27,7 @@ export function StartComparison() {
       >
         Keep as before
       </Button>
-    </div>
+    </section>
   );
 }
 
