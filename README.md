@@ -1,9 +1,9 @@
-# Wi-Fi Heatmapper
+# WiFi Heatmapper
 
 **See where your Wi-Fi is weak.**
 
 Walk around with a laptop and click where you stand on your floor plan:
-Wi-Fi Heatmapper measures the Wi-Fi signal there, and optionally the real
+WiFi Heatmapper measures the Wi-Fi signal there, and optionally the real
 speed. A few rooms later you have a Wi-Fi coverage map of your home or
 office: heat maps that show the dead zones, which rooms need a mesh node or
 an extender, and whether a slow connection is really the Wi-Fi's fault.

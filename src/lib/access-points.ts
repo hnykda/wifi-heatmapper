@@ -185,6 +185,26 @@ export function measuredBssids(
 }
 
 /**
+ * The measured BSSIDs that have no name yet, neither in Settings nor from a
+ * marker: the ones with the most points first. Settings offers them to name.
+ */
+export function unnamedBssids(
+  points: readonly SurveyPoint[],
+  apMapping: readonly ApMapping[],
+  accessPoints: readonly AccessPoint[],
+): MeasuredBssid[] {
+  const nowhere: AccessPoint = { id: "", x: 0, y: 0, name: "" };
+  return measuredBssids(nowhere, points, apMapping, accessPoints)
+    .filter((b) => b.name === undefined)
+    .sort(
+      (a, b) =>
+        b.points - a.points ||
+        (b.heard ?? 0) - (a.heard ?? 0) ||
+        a.bssid.localeCompare(b.bssid),
+    );
+}
+
+/**
  * The markers with `bssid` ticked (linked = true) or not on the marker
  * `id`. One access point broadcasts a BSSID, so ticking takes it off any
  * other marker.

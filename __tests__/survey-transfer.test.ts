@@ -232,7 +232,7 @@ describe("import", () => {
   ])("refuses a file that is %s", async (_what, body) => {
     const res = await post(body);
     expect(res.status).toBe(400);
-    expect(res.body.error).toContain("not a Wi-Fi Heatmapper survey");
+    expect(res.body.error).toContain("not a WiFi Heatmapper survey");
   });
 
   it("refuses a file from a newer version", async () => {

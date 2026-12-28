@@ -127,7 +127,7 @@ async function imageFrom(
 export async function importSurvey(raw: unknown): Promise<SurveyDocument> {
   const parsed = surveyExportSchema.safeParse(raw);
   if (!parsed.success) {
-    throw new SurveyChangeError("This file is not a Wi-Fi Heatmapper survey");
+    throw new SurveyChangeError("This file is not a WiFi Heatmapper survey");
   }
   const file = parsed.data;
   if ((file.exportVersion ?? 0) > EXPORT_VERSION) {

@@ -72,7 +72,7 @@ export default function AppShell() {
             className="order-1 flex h-14 shrink-0 items-center gap-2 rounded-md text-[15px] font-semibold tracking-tight"
           >
             <BrandMark className="h-6 w-6" />
-            <span>Wi-Fi Heatmapper</span>
+            <span>WiFi Heatmapper</span>
           </a>
 
           <Tabs.List

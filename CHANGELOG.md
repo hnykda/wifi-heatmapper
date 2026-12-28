@@ -2,6 +2,24 @@
 
 _This section follows the precepts of [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) so that future readers can understand the state and evolution of the project._
 
+## Unreleased
+
+### Added
+
+* **Name access points without typing their addresses.** Settings lists the
+  ones your survey has measured, with a box for the name next to each (#148).
+* **Open folder** in the About window shows your survey files in Finder,
+  Explorer or your file manager (#150).
+* The About window links to how an AI agent can guide you through a survey
+  (#150).
+
+### Changed
+
+* The hint about what to do next is above the floor plan, no longer on top of
+  it (#150).
+* The app is called **WiFi Heatmapper** everywhere. The website, the guide and
+  the window title used to say "Wi-Fi Heatmapper" (#150).
+
 ## Version 1.1.1 - 2026-12-28
 
 ### Changed

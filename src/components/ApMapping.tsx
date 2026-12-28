@@ -4,10 +4,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApMapping } from "@/lib/types";
 import { formatApPattern, isValidApPattern } from "@/lib/apName";
-import { normalizeMacAddress } from "@/lib/utils";
+import type { MeasuredBssid } from "@/lib/access-points";
+import { formatMacAddress, normalizeMacAddress } from "@/lib/utils";
 
 type Props = {
   apMapping: ApMapping[];
+  /** measured in this survey and without a name yet */
+  unnamed: MeasuredBssid[];
   onSave: (apMapping: ApMapping[]) => void;
 };
 
@@ -24,7 +27,22 @@ const forDisplay = (apMapping: ApMapping[]): ApMapping[] =>
       : ap,
   );
 
-export default function EditableApMapping({ apMapping, onSave }: Props) {
+/** "Home, 5 GHz, 12 points" */
+function describeBssid({ ssid, bands, points }: MeasuredBssid): string {
+  return [
+    ssid,
+    bands.length > 0 && `${bands.join(" and ")} GHz`,
+    `${points} point${points === 1 ? "" : "s"}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+export default function EditableApMapping({
+  apMapping,
+  unnamed,
+  onSave,
+}: Props) {
   const [rows, setRows] = useState<ApMapping[]>(() => forDisplay(apMapping));
   const [errors, setErrors] = useState<Record<number, string>>({});
 
@@ -54,6 +72,11 @@ export default function EditableApMapping({ apMapping, onSave }: Props) {
       );
     }
   };
+
+  // a name typed below stays in the rows while another row has a mistake
+  const toName = unnamed.filter(
+    (ap) => !rows.some((r) => normalizeMacAddress(r.macAddress) === ap.bssid),
+  );
 
   const edit = (i: number, field: keyof ApMapping, value: string) => {
     const next = rows.map((r, j) => (j === i ? { ...r, [field]: value } : r));
@@ -118,6 +141,43 @@ export default function EditableApMapping({ apMapping, onSave }: Props) {
         <Plus className="h-3.5 w-3.5" />
         Add access point
       </Button>
+      {toName.length > 0 && (
+        <div className="space-y-2 border-t pt-3" data-testid="ap-unnamed">
+          <h3 className="text-sm font-medium">Measured, not named yet</h3>
+          <p className="text-xs text-muted-foreground">
+            One access point often has an address for each band. Give them one
+            name, or end each name with the last characters of its address to
+            tell them apart.
+          </p>
+          {toName.map((ap) => (
+            <div
+              key={ap.bssid}
+              className="grid grid-cols-2 items-center gap-2"
+              data-testid={`ap-unnamed-${ap.bssid}`}
+            >
+              <Input
+                aria-label={`Name for ${formatMacAddress(ap.bssid)}`}
+                placeholder={`e.g. living-room-${ap.bssid.slice(-4)}`}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                }}
+                onBlur={(e) => {
+                  const apName = e.target.value.trim();
+                  if (!apName) return;
+                  const macAddress = formatApPattern(ap.bssid);
+                  commit([...rows, { apName, macAddress }]);
+                }}
+              />
+              <div className="min-w-0 text-xs">
+                <div className="font-mono">{formatMacAddress(ap.bssid)}</div>
+                <div className="truncate text-muted-foreground">
+                  {describeBssid(ap)}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

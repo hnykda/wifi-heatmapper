@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
   try {
     file = JSON.parse(text);
   } catch {
-    return jsonError(400, "This file is not a Wi-Fi Heatmapper survey");
+    return jsonError(400, "This file is not a WiFi Heatmapper survey");
   }
   try {
     return NextResponse.json(await importSurvey(file));

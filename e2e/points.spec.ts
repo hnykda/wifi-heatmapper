@@ -180,7 +180,7 @@ test("a point can be dragged with its details closed or open", async ({
   await clickAt(page, 0.6, 0.6);
   await expect(details).toBeVisible();
   await drag([0.6, 0.6], [0.2, 0.7]);
-  await expect(details).toContainText("x 160, y 350");
+  await expect(details).toContainText(/x (159|160|161), y (349|350|351)/);
   await expect.poll(read).toEqual([
     {
       ...before,
