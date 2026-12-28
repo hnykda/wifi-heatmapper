@@ -93,8 +93,9 @@ have three points.
 
 Red and yellow patches are the weak spots and dead zones. If a whole wing is
 weak, move the router towards it or add a mesh node or access point about
-halfway between the router and that area, then survey again with the same [colour scales](using-the-app.md#heat-maps) to
-see the difference. If the signal is strong but the speed is low, coverage
+halfway between the router and that area. To see whether it helped, click
+**Keep as before** on the **Heat maps** tab first, then measure the points
+again ([before and after](using-the-app.md#before-and-after)). If the signal is strong but the speed is low, coverage
 is not the problem: look at a crowded channel, interference, or the
 connection behind the router.
 

@@ -12,7 +12,7 @@ Linux.
 
 **Website and guide: <https://wifi-heatmapper.danielalder.cz>**
 
-![The Heat maps tab: signal strength and download speed heat maps over a house and garage, green near the house, yellow and red toward the garage](docs/images/heatmaps.png)
+![The Heat maps tab: signal strength and download speed heat maps over a house and garage; the signal is green near the house, yellow and red toward the garage](docs/images/heatmaps.png)
 
 ## Download
 
@@ -30,14 +30,16 @@ older Mac, run it from source.
 
 ## Quick start
 
-1. **Settings:** pick the bundled floor plan or upload your own. A phone
-   photo of a pencil sketch is fine.
+1. **Settings:** pick the bundled floor plan or add your own: an image
+   or a PDF. A phone photo of a pencil sketch is fine.
 2. **What to measure:** leave it at **Signal only**, or choose **Signal and
    speed** (see below).
 3. **Floor plan:** stand somewhere and click that spot. A coloured dot
    appears. Do this in every room.
 4. **Heat maps:** drag the radius until the dots merge into one map, then
    download the maps you need.
+5. **Before and after:** click **Keep as before**, move the router, measure
+   the points again, and see what got better.
 
 [Getting started](docs/guide/getting-started.md) has the details.
 

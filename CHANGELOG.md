@@ -2,6 +2,15 @@
 
 _This section follows the precepts of [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) so that future readers can understand the state and evolution of the project._
 
+## Version 1.1.1 - 2026-12-28
+
+### Changed
+
+* **Drag any point to move it.** In 1.1.0 this only worked while the point's
+  details were open; otherwise the hand closed and nothing moved.
+* **"Keep as before" is above the heat maps**, not below the settings, where
+  it was easy to miss.
+
 ## Version 1.1.0 - 2026-12-27
 
 Fix a survey without starting over, bring your own plan more easily, and get

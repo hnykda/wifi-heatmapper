@@ -45,7 +45,7 @@ type MarkerSizes = ReturnType<typeof markerSizes>;
 /** What is selected on the plan: a measurement or an access point marker. */
 type Selected = { kind: "point" | "ap"; id: string };
 
-/** An access point marker or the selected point being dragged (image coords). */
+/** An access point marker or a point being dragged (image coords). */
 type MarkerDrag = Selected & {
   pointerId: number;
   /** where the press started, in CSS px */
@@ -204,7 +204,7 @@ export default function ClickableFloorplan() {
   });
   const { frame, scale, offsetX, offsetY, fit, zoom } = zp;
   const imageWidth = image?.naturalWidth ?? 0;
-  const [hovering, setHovering] = useState<"point" | "draggable" | null>(null);
+  const [hovering, setHovering] = useState(false); // over a point or marker
 
   // The server measures and saves the point; reload the survey to show it
   const measurement = useMeasurement(
@@ -447,9 +447,8 @@ export default function ClickableFloorplan() {
     select(null);
   };
 
-  // Pressing an access point marker, or the point whose details are open,
-  // drags it instead of panning the plan. Any other point pans, so a point
-  // never moves by accident.
+  // Pressing an access point marker or a point drags it instead of panning
+  // the plan. A press that stays put is a click and opens the details.
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     // a click only follows the press it belongs to
     swallowClick.current = false;
@@ -457,8 +456,7 @@ export default function ClickableFloorplan() {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     const pt = toImageCoords(e);
     const ap = hitTestAp(pt);
-    const point = ap ? undefined : hitTest(pt);
-    const target = ap ?? (point?.id === selectedId ? point : undefined);
+    const target = ap ?? hitTest(pt);
     if (!target) return; // the viewport pans
     e.stopPropagation();
     setDrag({
@@ -561,14 +559,7 @@ export default function ClickableFloorplan() {
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!image || placing) return;
     const pt = toImageCoords(e);
-    const point = hitTest(pt);
-    setHovering(
-      hitTestAp(pt) || (point && point.id === selectedId)
-        ? "draggable"
-        : point
-          ? "point"
-          : null,
-    );
+    setHovering(Boolean(hitTestAp(pt) ?? hitTest(pt)));
   };
 
   /* ---------- sample data (mock mode only) ---------- */
@@ -626,8 +617,11 @@ export default function ClickableFloorplan() {
   const popupStyle = ((): React.CSSProperties => {
     const selectedItem = selectedAp ?? selectedPoint;
     if (!selectedItem) return {};
-    // the details follow a point while it is dragged
-    const anchor = drag?.kind === "point" && drag.at ? drag.at : selectedItem;
+    // the details follow their point while it is dragged
+    const anchor =
+      drag?.kind === "point" && drag.id === selectedItem.id && drag.at
+        ? drag.at
+        : selectedItem;
     // next to the point; at the frame's edge when it is panned out of view
     const cw = frame.width;
     const ch = frame.height;
@@ -657,7 +651,8 @@ export default function ClickableFloorplan() {
           <h1 className="text-lg font-semibold">Floor plan</h1>
           <p className="text-sm text-muted-foreground">
             Stand where you want to measure, then click that spot on the plan.
-            Click a dot to see its details. Drag to move around a zoomed plan.
+            Click a dot to see its details or measure it again; drag it to move
+            it.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -780,13 +775,11 @@ export default function ClickableFloorplan() {
                 ? "cursor-grabbing"
                 : placing
                   ? "cursor-crosshair"
-                  : hovering === "draggable"
+                  : hovering
                     ? "cursor-grab"
-                    : hovering === "point"
-                      ? "cursor-pointer"
-                      : measuring
-                        ? "cursor-progress"
-                        : "cursor-crosshair",
+                    : measuring
+                      ? "cursor-progress"
+                      : "cursor-crosshair",
             )}
           />
 
