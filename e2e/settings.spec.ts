@@ -4,6 +4,8 @@ import {
   readSurvey,
   makePng,
   useSpeedServer,
+  gotoTab,
+  measureAt,
 } from "./helpers";
 
 test("uploading a floor plan creates its own survey file", async ({ page }) => {
@@ -222,6 +224,36 @@ test("access point names accept a prefix ending in *", async ({ page }) => {
   expect(survey.apMapping).toEqual([
     { apName: "Upstairs", macAddress: "9e05d696e8*" },
   ]);
+});
+
+test("a measured access point can be named without typing its address", async ({
+  page,
+}) => {
+  const name = await uploadFloorplan(page);
+  await gotoTab(page, "floorplan");
+  await measureAt(page, 0.4, 0.4);
+  const before = await readSurvey(
+    page,
+    name,
+    (s) => s.surveyPoints?.length === 1,
+  );
+  const bssid = before.surveyPoints[0].wifiData.bssid.toLowerCase();
+
+  await gotoTab(page, "settings");
+  const row = page.getByTestId(`ap-unnamed-${bssid}`);
+  await expect(row).toContainText("1 point");
+  const input = row.getByRole("textbox");
+  await expect(input).toHaveAttribute(
+    "placeholder",
+    `e.g. living-room-${bssid.slice(-4)}`,
+  );
+  await input.fill("Kitchen");
+  await input.press("Enter");
+
+  await expect(page.getByTestId("ap-unnamed")).toHaveCount(0);
+  await expect(page.getByLabel("Access point name")).toHaveValue("Kitchen");
+  const survey = await readSurvey(page, name, (s) => s.apMapping?.length === 1);
+  expect(survey.apMapping).toEqual([{ apName: "Kitchen", macAddress: bssid }]);
 });
 
 test("media API rejects path traversal", async ({ request }) => {

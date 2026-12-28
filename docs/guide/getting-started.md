@@ -6,7 +6,7 @@ order: 1
 
 # Getting started
 
-Wi-Fi Heatmapper measures Wi-Fi signal strength, and optionally speed, at the
+WiFi Heatmapper measures Wi-Fi signal strength, and optionally speed, at the
 spot you click on a floor plan, then draws heat maps of the results. You walk
 around with a laptop; the heat maps show which rooms have a weak signal, where
 a mesh node or extender would help, and whether a slow connection is really

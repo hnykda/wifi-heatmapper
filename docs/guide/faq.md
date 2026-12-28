@@ -91,7 +91,7 @@ reports for clients.
 
 If you want to know whether your home or office Wi-Fi reaches every room,
 and how fast it really is there, you don't need most of that. That's
-exactly what Wi-Fi Heatmapper measures. It maps the signal and real
+exactly what WiFi Heatmapper measures. It maps the signal and real
 download and upload speed of the network you use, on your own floor plan.
 It compares before and after you move the router or add a mesh node. It
 names your access points, so you see which one serves each room. It's

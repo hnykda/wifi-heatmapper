@@ -167,14 +167,14 @@ function docPage(page, i) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(page.title)} · Wi-Fi Heatmapper</title>
+<title>${escapeHtml(page.title)} · WiFi Heatmapper</title>
 <meta name="description" content="${escapeHtml(page.description)}">
 <link rel="canonical" href="${ORIGIN}/docs/${page.slug}">
 <link rel="alternate" type="text/markdown" href="/docs/${page.slug}.md" title="This page as Markdown">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/img/favicon-32.png" type="image/png">
 <link rel="apple-touch-icon" href="/img/icon-192.png">
-<meta property="og:title" content="${escapeHtml(page.title)} · Wi-Fi Heatmapper">
+<meta property="og:title" content="${escapeHtml(page.title)} · WiFi Heatmapper">
 <meta property="og:description" content="${escapeHtml(page.description)}">
 <meta property="og:image" content="${ORIGIN}/img/og.jpg">
 <link rel="stylesheet" href="/style.css">
@@ -236,7 +236,7 @@ pages.forEach((page, i) => {
 // /docs and /docs/ go to the first page.
 writeFileSync(
   path.join(OUT, "docs", "index.html"),
-  `<!doctype html><meta charset="utf-8"><title>Wi-Fi Heatmapper docs</title><meta http-equiv="refresh" content="0; url=/docs/${pages[0].slug}"><link rel="canonical" href="${ORIGIN}/docs/${pages[0].slug}"><a href="/docs/${pages[0].slug}">${escapeHtml(pages[0].title)}</a>\n`,
+  `<!doctype html><meta charset="utf-8"><title>WiFi Heatmapper docs</title><meta http-equiv="refresh" content="0; url=/docs/${pages[0].slug}"><link rel="canonical" href="${ORIGIN}/docs/${pages[0].slug}"><a href="/docs/${pages[0].slug}">${escapeHtml(pages[0].title)}</a>\n`,
 );
 
 const guideLinks = pages.map((p) => `- [${p.title}](${ORIGIN}/docs/${p.slug}.md): ${p.description}`).join("\n");
@@ -244,7 +244,7 @@ writeFileSync(path.join(OUT, "llms.txt"), fill(read("llms.txt"), { ...common, GU
 writeFileSync(
   path.join(OUT, "llms-full.txt"),
   [
-    `# Wi-Fi Heatmapper: the full guide (version ${VERSION})`,
+    `# WiFi Heatmapper: the full guide (version ${VERSION})`,
     `Generated on ${DATE} from ${GITHUB}/tree/main/${GUIDE_DIR}. Index: ${ORIGIN}/llms.txt`,
     ...twins.map(({ page, twin }) => `---\nSource: ${ORIGIN}/docs/${page.slug}\n\n${twin.trim()}`),
   ].join("\n\n") + "\n",

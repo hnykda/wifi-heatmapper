@@ -13,6 +13,7 @@ import {
   newAccessPoint,
   moveNamesToMarkers,
   servedBy,
+  unnamedBssids,
   withMarkerNames,
 } from "@/lib/access-points";
 import { apNameFor } from "@/lib/apName";
@@ -321,5 +322,50 @@ describe("marker icons", () => {
         accessPoints: [{ id: "AP_1", x: 0, y: 0, name: "a", icon: "toaster" }],
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("unnamedBssids", () => {
+  const at = (id: string, bssid: string): SurveyPoint => ({
+    id,
+    x: 1,
+    y: 1,
+    timestamp: 1,
+    isEnabled: true,
+    wifiData: { ...getDefaultWifiResults(), ssid: "Home", bssid, band: 5 },
+    iperfData: getDefaultIperfResults(),
+  });
+  const points = [
+    at("a", "aa0000000001"),
+    at("b", "bb0000000002"),
+    at("c", "bb0000000002"),
+    at("d", "cc0000000003"),
+    at("e", "dd0000000004"),
+  ];
+
+  it("lists measured BSSIDs without a name, most points first", () => {
+    expect(unnamedBssids(points, [], []).map((b) => b.bssid)).toEqual([
+      "bb0000000002",
+      "aa0000000001",
+      "cc0000000003",
+      "dd0000000004",
+    ]);
+  });
+
+  it("leaves out ones named in Settings, by a prefix or by a marker", () => {
+    const names = [
+      { apName: "Hall", macAddress: "aa0000000001" },
+      { apName: "Attic", macAddress: "cc*" },
+    ];
+    const marker = {
+      id: "AP_1",
+      x: 0,
+      y: 0,
+      name: "Office",
+      bssids: ["dd0000000004"],
+    };
+    expect(unnamedBssids(points, names, [marker]).map((b) => b.bssid)).toEqual([
+      "bb0000000002",
+    ]);
   });
 });

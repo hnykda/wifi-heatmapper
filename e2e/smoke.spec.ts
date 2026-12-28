@@ -12,7 +12,7 @@ test("server reports mock mode and a version", async ({ request }) => {
 
 test("the app loads with its four sections", async ({ page }) => {
   await page.goto("/");
-  await expect(page).toHaveTitle(/Wi-Fi Heatmapper/);
+  await expect(page).toHaveTitle(/WiFi Heatmapper/);
   for (const id of ["settings", "floorplan", "heatmaps", "points"]) {
     await expect(page.getByTestId(`tab-${id}`)).toBeVisible();
   }
@@ -33,10 +33,17 @@ test("the active tab survives a reload", async ({ page }) => {
 
 test("about dialog shows what is running", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "About Wi-Fi Heatmapper" }).click();
+  await page.getByRole("button", { name: "About WiFi Heatmapper" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Version");
   await expect(dialog).toContainText("mock (synthetic)");
+  // mock mode answers without opening a window
+  const opened = page.waitForResponse("**/api/data-folder");
+  await dialog.getByTestId("open-data-folder").click();
+  expect((await opened).status()).toBe(200);
+  await expect(
+    dialog.getByRole("link", { name: "how to set it up" }),
+  ).toHaveAttribute("href", /\/docs\/mcp$/);
 });
 
 test("theme toggle switches to dark and is remembered", async ({ page }) => {
@@ -62,12 +69,15 @@ test("opens on the floor plan, Settings last", async ({ page }) => {
   expect(tabs.at(-1)).toBe("Settings");
 });
 
-test("a hint on the plan says what to do next", async ({ page }) => {
+test("a hint above the plan says what to do next", async ({ page }) => {
   await uploadFloorplan(page);
   await gotoTab(page, "floorplan");
   const hint = page.getByTestId("next-step-hint");
   await expect(hint).toHaveAttribute("data-step", "1");
   await expect(hint).toContainText("Click where you are standing");
+  const hintBox = (await hint.boundingBox())!;
+  const plan = (await page.getByTestId("floorplan-canvas").boundingBox())!;
+  expect(hintBox.y + hintBox.height).toBeLessThanOrEqual(plan.y);
 
   await measureAt(page, 0.3, 0.3);
   await expect(hint).toHaveAttribute("data-step", "2");

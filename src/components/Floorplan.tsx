@@ -194,13 +194,15 @@ export default function ClickableFloorplan() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // Zoom and pan; back to fit for another floor plan. The frame fits the
   // width and the window's height below the header, the survey bar and
-  // the title (about 250 px), so the whole plan is in view without scrolling.
+  // the title (about 250 px, and 46 for the hint), so the whole plan is in
+  // view without scrolling.
+  const hintHeight = settings.surveyPoints.length < ENOUGH_POINTS ? 46 : 0;
   const zp = useZoomPan({
     image: image
       ? { width: image.naturalWidth, height: image.naturalHeight }
       : null,
     resetKey: path,
-    maxHeight: (h) => Math.max(240, h - 250),
+    maxHeight: (h) => Math.max(240, h - 250 - hintHeight),
   });
   const { frame, scale, offsetX, offsetY, fit, zoom } = zp;
   const imageWidth = image?.naturalWidth ?? 0;
@@ -707,8 +709,8 @@ export default function ClickableFloorplan() {
 
       <div className="survey-plate relative rounded-lg border p-3 sm:p-5">
         {image && placing && <PlacingHint />}
-        {image && !measuring && !placing && (
-          <NextStepHint points={points.length} />
+        {image && (
+          <NextStepHint points={points.length} hidden={measuring || placing} />
         )}
 
         {!image && !imageError && (
@@ -832,11 +834,12 @@ function PlacingHint() {
 const ENOUGH_POINTS = 12;
 
 /**
- * What to do next, on the plan itself: the first click, then the next
- * room, then the heat maps. It follows the survey, so there is nothing to
- * dismiss, and a survey that already has points skips the early steps.
+ * What to do next, above the plan: the first click, then the next room,
+ * then the heat maps. It follows the survey, so there is nothing to dismiss,
+ * and a survey that already has points skips the early steps. While hidden
+ * it keeps its space, so the plan doesn't jump.
  */
-function NextStepHint({ points }: { points: number }) {
+function NextStepHint({ points, hidden }: { points: number; hidden: boolean }) {
   if (points >= ENOUGH_POINTS) return null;
   const [Icon, text] =
     points === 0
@@ -851,9 +854,9 @@ function NextStepHint({ points }: { points: number }) {
             `${points} spots so far. A dozen or so, spread over the plan, make a good map.`,
           ];
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-6 z-10 flex justify-center px-4">
+    <div className={cn("mb-3 flex justify-center", hidden && "invisible")}>
       <div
-        className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border bg-popover/95 px-3.5 py-1.5 text-sm shadow-float"
+        className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border border-brand/30 bg-brand/10 px-3.5 py-1.5 text-sm"
         data-testid="next-step-hint"
         data-step={points === 0 ? 1 : points < 3 ? 2 : 3}
       >
@@ -862,7 +865,7 @@ function NextStepHint({ points }: { points: number }) {
         {points >= 3 && (
           <a
             href="#heatmaps"
-            className="prose-link pointer-events-auto font-medium"
+            className="prose-link font-medium"
             data-testid="next-step-heatmaps"
           >
             See the heat map

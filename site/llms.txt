@@ -1,4 +1,4 @@
-# Wi-Fi Heatmapper
+# WiFi Heatmapper
 
 > Free, open-source (MIT) desktop app for macOS, Windows and Linux that measures Wi-Fi signal strength, and optionally real speed (TCP/UDP throughput measured with iperf3), at the spot you click on a floor plan, then draws heat maps of the results. Surveys stay on the user's computer; the app sends only anonymous usage counts (installs, app starts, number of measurements), which can be turned off (see the Privacy and usage counts page). Current version: {{VERSION}}.
 

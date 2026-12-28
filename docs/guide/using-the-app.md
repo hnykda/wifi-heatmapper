@@ -24,12 +24,13 @@ The bar above every tab shows the survey you are working on:
   appears when no server is set or the newest point was saved without speed.
 
 The header also has a light/dark switch and an "i" button that opens the
-About dialog with the version, OS and iperf3 details. The **?** in the
+About dialog with the version, OS and iperf3 details, and **Open folder** to
+see your survey files. The **?** in the
 bottom-right corner opens the guide for the tab you are on, what's new, and
 **Report a problem**, which fills in a bug report for you (see the
 [FAQ](faq.md#something-went-wrong-how-do-i-report-it)).
 
-There is no separate tutorial: a hint on the floor plan says what to do
+There is no separate tutorial: a hint above the floor plan says what to do
 next. Click where you are standing, then walk to another room and click
 again, and after a few spots it points you to the heat maps. It disappears
 once the survey has a dozen points. In the desktop app on macOS, **About
@@ -125,7 +126,10 @@ are on the [Heat maps](#heat-maps) tab.
   Docker, in mock mode, or when the Wi-Fi helper makes it unnecessary.
 * **Access point names** – optional names for access points, by MAC address
   (BSSID), shown instead of the address in point details, the table and the
-  CSV export. End a MAC
+  CSV export. **Measured, not named yet** lists the addresses this survey has
+  measured, so you only type the name. One access point often has an address
+  for each band: give them one name, or end each name with the last
+  characters of its address, such as `living-room-e830`. End a MAC
   address with `*` (for example `aa:bb:cc:dd:ee:*`) to name every BSSID that
   starts with it, such as the per-band BSSIDs of one access point. An exact
   MAC address wins over a prefix, and a longer prefix wins over a shorter one.

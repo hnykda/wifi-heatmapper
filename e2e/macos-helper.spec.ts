@@ -103,7 +103,7 @@ test("about dialog names the helper on macOS", async ({ page }) => {
     locationStatus: "authorized",
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "About Wi-Fi Heatmapper" }).click();
+  await page.getByRole("button", { name: "About WiFi Heatmapper" }).click();
   await expect(page.getByRole("dialog")).toContainText("Wi-Fi helper");
   await expect(page.getByRole("dialog")).toContainText(HELPER);
 });

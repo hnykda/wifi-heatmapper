@@ -10,9 +10,24 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/use-toast";
+import { canOpenDataFolder } from "@/lib/data-folder";
 import { useAppStatus } from "@/hooks/useAppStatus";
 import { DialogClose } from "@/components/ui/dialog";
 import { openReport } from "@/components/help/report-store";
+
+/** Open the data folder on this computer; a toast says if it failed. */
+async function openDataFolder() {
+  const res = await fetch("/api/data-folder", { method: "POST" }).catch(
+    () => null,
+  );
+  if (res?.ok) return;
+  toast({
+    variant: "destructive",
+    title: "Could not open the data folder",
+    description: "Open it yourself with the path shown in About.",
+  });
+}
 
 const SITE = "https://wifi-heatmapper.danielalder.cz";
 
@@ -62,7 +77,7 @@ export function AboutDialog() {
         <Button
           variant="ghost"
           size="icon"
-          aria-label="About Wi-Fi Heatmapper"
+          aria-label="About WiFi Heatmapper"
           title="About"
         >
           <Info className="h-4 w-4" />
@@ -70,7 +85,7 @@ export function AboutDialog() {
       </DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Wi-Fi Heatmapper</DialogTitle>
+          <DialogTitle>WiFi Heatmapper</DialogTitle>
           <DialogDescription>
             Measures Wi-Fi signal strength, and optionally speed, where you
             stand, and draws heat maps on your floor plan. Your surveys stay on
@@ -81,7 +96,26 @@ export function AboutDialog() {
           {rows.map(([k, v]) => (
             <div key={k} className="contents">
               <dt className="text-muted-foreground">{k}</dt>
-              <dd className="break-all">{v}</dd>
+              <dd className="break-all">
+                {v}
+                {k === "Data folder" &&
+                  canOpenDataFolder(
+                    window.location.hostname,
+                    status?.docker ?? true,
+                  ) && (
+                    <>
+                      {" "}
+                      <button
+                        type="button"
+                        className="prose-link whitespace-nowrap"
+                        onClick={() => void openDataFolder()}
+                        data-testid="open-data-folder"
+                      >
+                        Open folder
+                      </button>
+                    </>
+                  )}
+              </dd>
             </div>
           ))}
         </dl>
@@ -114,6 +148,19 @@ export function AboutDialog() {
             rel="noreferrer"
           >
             FAQ
+          </a>
+          .
+        </p>
+        <p className="text-sm text-muted-foreground">
+          An AI agent such as Claude can guide you through a survey and explain
+          the result:{" "}
+          <a
+            className="prose-link"
+            href={`${SITE}/docs/mcp`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            how to set it up
           </a>
           .
         </p>

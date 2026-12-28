@@ -12,6 +12,7 @@ import EditableApMapping from "./ApMapping";
 import { CopySettingsDialog } from "./CopySettingsDialog";
 import { UsageCountsSettings } from "./UsageCountsSettings";
 import { ExportSurveyButton } from "./ExportSurveyButton";
+import { unnamedBssids } from "@/lib/access-points";
 import { sanitizeFilename } from "@/lib/utils";
 import { AppStatus } from "@/lib/types";
 
@@ -192,6 +193,11 @@ export default function SettingsEditor() {
       >
         <EditableApMapping
           apMapping={settings.apMapping}
+          unnamed={unnamedBssids(
+            settings.surveyPoints,
+            settings.apMapping,
+            settings.accessPoints,
+          )}
           onSave={(apMapping) => updateSettings({ apMapping })}
         />
       </FormSection>
