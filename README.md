@@ -112,9 +112,3 @@ app with made-up measurements, so any machine will do.
 ## History and credits
 
 Inspired by [python-wifi-survey-heatmap](https://github.com/jantman/python-wifi-survey-heatmap).
-@hnykda started this version to get heat maps on a Mac with a browser UI;
-@richb-hanover built the four-tab interface and much of the platform support.
-The WebGL heat map renderer came in
-[#35](https://github.com/hnykda/wifi-heatmapper/pull/35). An early
-[screen recording](https://www.youtube.com/watch?v=pXlm-eWaJCs) shows the
-original single-page version.
